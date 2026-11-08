@@ -4,14 +4,19 @@ const express = require('express');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const { randomInt } = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const app = express();
 app.use(cors());            // needed for Flutter web in Chrome
 app.use(express.json());
 
+app.get('/health', (_req, res) => res.json({ ok: true }));
+
 const SECRET = process.env.JWT_SECRET;
+if (!SECRET) throw new Error('JWT_SECRET is required. Set it in .env before starting the API.');
 const sign = (email) => jwt.sign({ email }, SECRET, { expiresIn: '7d' });
+const session = (id, name) => ({ accessToken: sign(id), userId: id, name });
 
 // ---------- in-memory stores (replace with a database later) ----------
 const users = new Map([
@@ -33,34 +38,50 @@ function auth(req, res, next) {
 
 // ---------- AUTH ----------
 app.post('/v1/auth/login', (req, res) => {
-  const { email, password } = req.body || {};
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const password = String(req.body?.password || '');
   const user = users.get(email);
-  if (!user || !bcrypt.compareSync(password || '', user.hash)) {
+  if (!user || !user.hash || !bcrypt.compareSync(password, user.hash)) {
     return res.status(401).json({ error: 'invalid credentials' });
   }
-  res.json({ token: sign(email) });
+  res.json(session(email, email.split('@')[0]));
+});
+
+app.post('/v1/auth/register', (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const password = String(req.body?.password || '');
+  if (!/^\S+@\S+\.\S+$/.test(email)) {
+    return res.status(400).json({ error: 'valid email required' });
+  }
+  if (password.length < 8) {
+    return res.status(400).json({ error: 'password must be at least 8 characters' });
+  }
+  if (users.has(email)) return res.status(409).json({ error: 'account already exists' });
+  users.set(email, { hash: bcrypt.hashSync(password, 10) });
+  res.status(201).json(session(email, email.split('@')[0]));
 });
 
 app.post('/v1/auth/otp/request', (req, res) => {
-  const { email } = req.body || {};
-  if (!email) return res.status(400).json({ error: 'email required' });
-  const code = String(Math.floor(100000 + Math.random() * 900000));
-  otps.set(email, { code, expires: Date.now() + 5 * 60 * 1000, tries: 0 });
-  console.log(`OTP for ${email}: ${code}`);   // replace with real email/SMS sending
+  const identifier = String(req.body?.phone || req.body?.email || '').trim();
+  if (!identifier) return res.status(400).json({ error: 'phone or email required' });
+  const code = String(randomInt(100000, 1000000));
+  otps.set(identifier, { code, expires: Date.now() + 5 * 60 * 1000, tries: 0 });
+  console.log(`Development OTP for ${identifier}: ${code}`); // replace with an SMS/email provider
   res.json({ sent: true });
 });
 
 app.post('/v1/auth/otp/verify', (req, res) => {
-  const { email, code } = req.body || {};
-  const rec = otps.get(email);
+  const identifier = String(req.body?.phone || req.body?.email || '').trim();
+  const code = String(req.body?.code || req.body?.otp || '');
+  const rec = otps.get(identifier);
   if (!rec || Date.now() > rec.expires || rec.tries >= 5) {
     return res.status(400).json({ error: 'code expired or too many attempts' });
   }
   rec.tries++;
-  if (rec.code !== String(code)) return res.status(400).json({ error: 'wrong code' });
-  otps.delete(email);
-  if (!users.has(email)) users.set(email, { hash: null });
-  res.json({ token: sign(email) });
+  if (rec.code !== code) return res.status(400).json({ error: 'wrong code' });
+  otps.delete(identifier);
+  if (!users.has(identifier)) users.set(identifier, { hash: null });
+  res.json(session(identifier, identifier.includes('@') ? identifier.split('@')[0] : identifier));
 });
 
 // ---------- TEXT TO SIGN ----------
