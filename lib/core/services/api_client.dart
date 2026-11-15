@@ -56,10 +56,10 @@ class ApiClient {
   }
 
   Map<String, String> get _headers => {
-        'Authorization': 'Bearer ${ApiConfig.I.accessToken ?? ''}',
-        'Content-Type': 'application/json',
-        'X-Trace-Id': ApiConfig.I.traceId,
-      };
+    'Authorization': 'Bearer ${ApiConfig.I.accessToken ?? ''}',
+    'Content-Type': 'application/json',
+    'X-Trace-Id': ApiConfig.I.traceId,
+  };
 
   /// GET — decodes JSON, raises [ApiException] on problem-details errors.
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
@@ -68,17 +68,27 @@ class ApiClient {
   }
 
   /// POST with an [idempotencyKey] for message/call creation (blueprint 8.1).
-  Future<dynamic> post(String path, dynamic body, {String? idempotencyKey}) async {
+  Future<dynamic> post(
+    String path,
+    dynamic body, {
+    String? idempotencyKey,
+  }) async {
     final headers = {..._headers};
     if (idempotencyKey != null) headers['Idempotency-Key'] = idempotencyKey;
-    final r =
-        await _http.post(_u(path), headers: headers, body: jsonEncode(body));
+    final r = await _http.post(
+      _u(path),
+      headers: headers,
+      body: jsonEncode(body),
+    );
     return _handle(r);
   }
 
   Future<dynamic> patch(String path, dynamic body) async {
-    final r =
-        await _http.patch(_u(path), headers: _headers, body: jsonEncode(body));
+    final r = await _http.patch(
+      _u(path),
+      headers: _headers,
+      body: jsonEncode(body),
+    );
     return _handle(r);
   }
 

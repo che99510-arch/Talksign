@@ -27,14 +27,14 @@ class AuthState {
     String? pendingPhone,
     bool clearPendingPhone = false,
     bool? otpSent,
-  }) =>
-      AuthState(
-        status: status ?? this.status,
-        user: clearUser ? null : (user ?? this.user),
-        pendingPhone:
-            clearPendingPhone ? null : (pendingPhone ?? this.pendingPhone),
-        otpSent: otpSent ?? this.otpSent,
-      );
+  }) => AuthState(
+    status: status ?? this.status,
+    user: clearUser ? null : (user ?? this.user),
+    pendingPhone: clearPendingPhone
+        ? null
+        : (pendingPhone ?? this.pendingPhone),
+    otpSent: otpSent ?? this.otpSent,
+  );
 }
 
 /// Sessions survive an app-restart in demo mode via the persisted flag in
@@ -93,16 +93,25 @@ class MockAuthRepository implements AuthRepository {
 /// Live implementation against your Core API (Section 8.2).
 /// Set `ApiConfig.I.baseUrl = 'https://api.yourhost.com'` first.
 class LiveAuthRepository implements AuthRepository {
-  AuthState _stateFromSession(dynamic response, {
+  AuthState _stateFromSession(
+    dynamic response, {
     required String fallbackId,
     required String fallbackName,
   }) {
     if (response is! Map) {
-      throw ApiException(502, 'invalid_response', 'The server returned an invalid response');
+      throw ApiException(
+        502,
+        'invalid_response',
+        'The server returned an invalid response',
+      );
     }
     final token = (response['accessToken'] ?? response['token']) as String?;
     if (token == null || token.isEmpty) {
-      throw ApiException(502, 'missing_token', 'The server did not return a sign-in token');
+      throw ApiException(
+        502,
+        'missing_token',
+        'The server did not return a sign-in token',
+      );
     }
     ApiConfig.I.accessToken = token;
     final id = response['userId'] as String? ?? fallbackId;
@@ -128,7 +137,10 @@ class LiveAuthRepository implements AuthRepository {
 
   @override
   Future<AuthState> signInWithEmail(String email, String password) async {
-    final res = await ApiClient.I.post('/v1/auth/login', {'email': email, 'password': password});
+    final res = await ApiClient.I.post('/v1/auth/login', {
+      'email': email,
+      'password': password,
+    });
     return _stateFromSession(
       res,
       fallbackId: email,
@@ -138,7 +150,10 @@ class LiveAuthRepository implements AuthRepository {
 
   @override
   Future<AuthState> registerWithEmail(String email, String password) async {
-    final res = await ApiClient.I.post('/v1/auth/register', {'email': email, 'password': password});
+    final res = await ApiClient.I.post('/v1/auth/register', {
+      'email': email,
+      'password': password,
+    });
     return _stateFromSession(
       res,
       fallbackId: email,
@@ -153,11 +168,10 @@ class LiveAuthRepository implements AuthRepository {
 
   @override
   Future<AuthState> verifyOtp(String phoneE164, String code) async {
-    final res = await ApiClient.I.post(
-      '/v1/auth/otp/verify',
-      {'phone': phoneE164, 'code': code},
-      idempotencyKey: code,
-    );
+    final res = await ApiClient.I.post('/v1/auth/otp/verify', {
+      'phone': phoneE164,
+      'code': code,
+    }, idempotencyKey: code);
     return _stateFromSession(
       res,
       fallbackId: phoneE164,
@@ -174,7 +188,8 @@ class LiveAuthRepository implements AuthRepository {
 
 /// Holds auth state for the UI.
 class AuthController extends ChangeNotifier {
-  AuthController(this._repo) : state = const AuthState(status: AuthStatus.unknown);
+  AuthController(this._repo)
+    : state = const AuthState(status: AuthStatus.unknown);
   final AuthRepository _repo;
   AuthState state;
 
@@ -237,7 +252,7 @@ class AuthController extends ChangeNotifier {
   static const int resendSeconds = 30;
 
   Stream<int> resendCountdown() => Stream.periodic(
-        const Duration(seconds: 1),
-        (i) => resendSeconds - i,
-      ).take(resendSeconds + 1);
+    const Duration(seconds: 1),
+    (i) => resendSeconds - i,
+  ).take(resendSeconds + 1);
 }

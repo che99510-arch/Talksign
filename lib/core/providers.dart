@@ -28,8 +28,9 @@ final settingsProvider = ChangeNotifierProvider<SettingsProvider>((ref) {
 
 // ---- Auth -------------------------------------------------------------------
 /// Use the backend for auth when API_BASE_URL is provided; otherwise stay in demo mode.
-final authRepoProvider = Provider<AuthRepository>((ref) =>
-    ApiConfig.I.live ? LiveAuthRepository() : MockAuthRepository());
+final authRepoProvider = Provider<AuthRepository>(
+  (ref) => ApiConfig.I.live ? LiveAuthRepository() : MockAuthRepository(),
+);
 
 final authProvider = ChangeNotifierProvider<AuthController>((ref) {
   return AuthController(ref.watch(authRepoProvider));
@@ -44,7 +45,9 @@ final chatProvider = ChangeNotifierProvider<ChatProvider>((ref) {
 });
 
 // ---- Sign / interpreter -------------------------------------------------------
-final signRepoProvider = Provider<SignRepository>((ref) => MockSignRepository());
+final signRepoProvider = Provider<SignRepository>(
+  (ref) => MockSignRepository(),
+);
 
 // ---- Practice (spaced repetition) -------------------------------------------
 final practiceStoreProvider = ChangeNotifierProvider<PracticeStore>((ref) {
@@ -66,7 +69,9 @@ final signEngineProvider = Provider<DemoSignRecognitionService>(
 
 // ---- Motion -------------------------------------------------------------------
 final motionPrefsProvider = Provider<MotionPrefs>((ref) {
-  return MotionPrefs(reducedMotion: ref.watch(settingsProvider).s.reducedMotion);
+  return MotionPrefs(
+    reducedMotion: ref.watch(settingsProvider).s.reducedMotion,
+  );
 });
 
 // ---- Router -------------------------------------------------------------------
@@ -78,8 +83,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/',
     debugLogDiagnostics: kDebugMode,
     redirect: (context, state) {
-      final signedIn = auth.signedIn ||
-          (!ApiConfig.I.live && settings.s.signedInDemo);
+      final signedIn =
+          auth.signedIn || (!ApiConfig.I.live && settings.s.signedInDemo);
       final seenIntro = settings.s.seenOnboarding;
       final loc = state.matchedLocation;
       final loggingIn = loc.startsWith('/auth');
@@ -101,7 +106,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/call', builder: (_, _) => const CallScreen()),
       GoRoute(path: '/audio-call', builder: (_, _) => const AudioCallScreen()),
-      GoRoute(path: '/sign-camera', builder: (_, _) => const SignCameraScreen()),
+      GoRoute(
+        path: '/sign-camera',
+        builder: (_, _) => const SignCameraScreen(),
+      ),
       GoRoute(
         path: '/text-to-sign',
         builder: (_, _) => const TextToSignScreen(),

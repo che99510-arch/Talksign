@@ -16,9 +16,7 @@ Future<void> main() async {
 
   runApp(
     ProviderScope(
-      overrides: [
-        sharedPrefsProvider.overrideWithValue(prefs),
-      ],
+      overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
       child: const TokSignApp(),
     ),
   );
@@ -62,9 +60,9 @@ class TokSignApp extends ConsumerWidget {
         builder: (context, child) {
           // Accessibility: adjustable text size everywhere (blueprint F10).
           return MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(s.textScale),
-            ),
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(s.textScale)),
             child: child ?? const SizedBox.shrink(),
           );
         },

@@ -129,9 +129,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                         duration: const Duration(milliseconds: 380),
                         switchInCurve: Curves.easeOutCubic,
                         switchOutCurve: Curves.easeInCubic,
-                        child: _otpStage
-                            ? _buildOtp()
-                            : _buildEmailOrPhone(),
+                        child: _otpStage ? _buildOtp() : _buildEmailOrPhone(),
                       ),
                     ),
                   ),
@@ -140,12 +138,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     Entrance(
                       index: 2,
                       child: Text.rich(
-                        TextSpan(children: [
-                          TextSpan(text: 'Demo mode: ', style: TextStyle(fontWeight: FontWeight.w700)),
-                          TextSpan(
-                            text: MockData.responsibleAi,
-                          ),
-                        ]),
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: 'Demo mode: ',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            TextSpan(text: MockData.responsibleAi),
+                          ],
+                        ),
                         style: Neo.bodyMuted.copyWith(fontSize: 12.5),
                       ),
                     ),
@@ -239,7 +240,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             child: Text(
               _error!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Neo.tierLow, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                color: Neo.tierLow,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
       ],
@@ -262,14 +266,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
               },
             ),
             const SizedBox(width: 10),
-            const Expanded(
-              child: Text('Enter your code', style: Neo.title),
-            ),
+            const Expanded(child: Text('Enter your code', style: Neo.title)),
           ],
         ),
         const SizedBox(height: 8),
-        Text('Sent to ${_phone.text}. The demo accepts any 6 digits.',
-            style: Neo.bodyMuted),
+        Text(
+          'Sent to ${_phone.text}. The demo accepts any 6 digits.',
+          style: Neo.bodyMuted,
+        ),
         const SizedBox(height: 16),
         NeuTextField(
           controller: _code,
@@ -300,7 +304,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
             child: Text(
               _error!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Neo.tierLow, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                color: Neo.tierLow,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
       ],
@@ -344,7 +351,10 @@ class _ModeSwitch extends StatelessWidget {
                 child: Pressable(
                   onTap: () => onChange(true),
                   child: Center(
-                    child: Text('Email', style: Neo.body.copyWith(fontWeight: FontWeight.w700)),
+                    child: Text(
+                      'Email',
+                      style: Neo.body.copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ),
@@ -352,7 +362,10 @@ class _ModeSwitch extends StatelessWidget {
                 child: Pressable(
                   onTap: () => onChange(false),
                   child: Center(
-                    child: Text('Phone OTP', style: Neo.body.copyWith(fontWeight: FontWeight.w700)),
+                    child: Text(
+                      'Phone OTP',
+                      style: Neo.body.copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ),
@@ -374,7 +387,8 @@ class _ShakeIt extends StatefulWidget {
   State<_ShakeIt> createState() => _ShakeItState();
 }
 
-class _ShakeItState extends State<_ShakeIt> with SingleTickerProviderStateMixin {
+class _ShakeItState extends State<_ShakeIt>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 360),
@@ -401,7 +415,8 @@ class _ShakeItState extends State<_ShakeIt> with SingleTickerProviderStateMixin 
       child: widget.child,
       builder: (context, child) {
         final t = _c.value;
-        final dx = 10 * (1 - t) * (t < .5 ? 1 : -1) * Curves.easeOut.transform(t);
+        final dx =
+            10 * (1 - t) * (t < .5 ? 1 : -1) * Curves.easeOut.transform(t);
         return Transform.translate(offset: Offset(dx, 0), child: child);
       },
     );
