@@ -2,31 +2,21 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-/// Central HTTP client for the Core API (document Section 8).
-///
-/// ## HOW TO CONNECT YOUR BACKEND
-/// 1. Point [ApiConfig.baseUrl] at your NestJS Core API, e.g.
-///    `ApiConfig.I.baseUrl = 'https://api.toksign.app'` (set from main.dart,
-///    a .env, or remote config).
-/// 2. Implement `AuthRepository`/`ChatRepository`/`SignRepository` against
-///    these methods (each repo has a `Live` implementation skeleton with the
-///    exact endpoint paths already filled in).
-/// 3. Until [ApiConfig.I.baseUrl] is non-null, every repository seamlessly
-///    uses the in-app mock implementation, so the app is fully explorable.
+/// Central HTTP client for the TokSign Django API.
 class ApiConfig {
   ApiConfig._();
   static final ApiConfig I = ApiConfig._();
 
-  /// Null = mock/offline mode. Set to your base URL to go live.
+  /// Set this to the Django API base URL before using authenticated features.
   String? baseUrl;
 
-  /// Short-lived access JWT from /v1/auth/login (15 min per blueprint).
+  /// Access JWT returned by /v1/auth/login or /v1/auth/register.
   String? accessToken;
 
   /// OpenTelemetry trace id, propagated on every call (blueprint 12.3).
   String traceId = 'unsupported';
 
-  bool get live => baseUrl != null;
+  bool get live => baseUrl?.isNotEmpty ?? false;
 }
 
 class ApiException implements Exception {
@@ -51,7 +41,14 @@ class ApiClient {
   set httpClient(http.Client c) => _http = c;
 
   Uri _u(String path, [Map<String, String>? query]) {
-    final base = ApiConfig.I.baseUrl!;
+    final base = ApiConfig.I.baseUrl;
+    if (base == null || base.isEmpty) {
+      throw ApiException(
+        503,
+        'api_not_configured',
+        'The API base URL is not configured.',
+      );
+    }
     return Uri.parse('$base$path').replace(queryParameters: query);
   }
 

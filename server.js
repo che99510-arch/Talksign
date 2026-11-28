@@ -4,7 +4,6 @@ const express = require('express');
 const cors = require('cors');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
-const { randomInt } = require('crypto');
 const { WebSocketServer } = require('ws');
 
 const app = express();
@@ -19,10 +18,7 @@ const sign = (email) => jwt.sign({ email }, SECRET, { expiresIn: '7d' });
 const session = (id, name) => ({ accessToken: sign(id), userId: id, name });
 
 // ---------- in-memory stores (replace with a database later) ----------
-const users = new Map([
-  ['demo@toksign.app', { hash: bcrypt.hashSync('demo1234', 10) }],
-]);
-const otps = new Map();     // email -> { code, expires }
+const users = new Map();
 const feedback = [];
 
 // ---------- auth middleware ----------
@@ -59,29 +55,6 @@ app.post('/v1/auth/register', (req, res) => {
   if (users.has(email)) return res.status(409).json({ error: 'account already exists' });
   users.set(email, { hash: bcrypt.hashSync(password, 10) });
   res.status(201).json(session(email, email.split('@')[0]));
-});
-
-app.post('/v1/auth/otp/request', (req, res) => {
-  const identifier = String(req.body?.phone || req.body?.email || '').trim();
-  if (!identifier) return res.status(400).json({ error: 'phone or email required' });
-  const code = String(randomInt(100000, 1000000));
-  otps.set(identifier, { code, expires: Date.now() + 5 * 60 * 1000, tries: 0 });
-  console.log(`Development OTP for ${identifier}: ${code}`); // replace with an SMS/email provider
-  res.json({ sent: true });
-});
-
-app.post('/v1/auth/otp/verify', (req, res) => {
-  const identifier = String(req.body?.phone || req.body?.email || '').trim();
-  const code = String(req.body?.code || req.body?.otp || '');
-  const rec = otps.get(identifier);
-  if (!rec || Date.now() > rec.expires || rec.tries >= 5) {
-    return res.status(400).json({ error: 'code expired or too many attempts' });
-  }
-  rec.tries++;
-  if (rec.code !== code) return res.status(400).json({ error: 'wrong code' });
-  otps.delete(identifier);
-  if (!users.has(identifier)) users.set(identifier, { hash: null });
-  res.json(session(identifier, identifier.includes('@') ? identifier.split('@')[0] : identifier));
 });
 
 // ---------- TEXT TO SIGN ----------

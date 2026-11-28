@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'services/auth_repository.dart';
-import 'services/api_client.dart';
 import 'services/chat_repository.dart';
 import 'services/practice_store.dart';
 import 'services/settings_provider.dart';
@@ -27,9 +26,8 @@ final settingsProvider = ChangeNotifierProvider<SettingsProvider>((ref) {
 });
 
 // ---- Auth -------------------------------------------------------------------
-/// Use the backend for auth when API_BASE_URL is provided; otherwise stay in demo mode.
 final authRepoProvider = Provider<AuthRepository>(
-  (ref) => ApiConfig.I.live ? LiveAuthRepository() : MockAuthRepository(),
+  (ref) => LiveAuthRepository(),
 );
 
 final authProvider = ChangeNotifierProvider<AuthController>((ref) {
@@ -83,8 +81,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/',
     debugLogDiagnostics: kDebugMode,
     redirect: (context, state) {
-      final signedIn =
-          auth.signedIn || (!ApiConfig.I.live && settings.s.signedInDemo);
+      final signedIn = auth.signedIn;
       final seenIntro = settings.s.seenOnboarding;
       final loc = state.matchedLocation;
       final loggingIn = loc.startsWith('/auth');

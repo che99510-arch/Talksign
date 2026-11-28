@@ -3,6 +3,12 @@
 .env.*
 !.env.example
 node_modules/
+toksign-expo/dist/
+toksign-expo/.expo/
+backend/.env
+backend/.venv/
+backend/db.sqlite3
+backend/**/__pycache__/
 
 # Miscellaneous
 *.class

@@ -1,10 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 
 import '../models/models.dart';
 import 'api_client.dart';
-import 'mock_data.dart';
 
 enum AuthStatus { unknown, signedOut, signedIn }
 
@@ -12,82 +9,29 @@ class AuthState {
   const AuthState({
     this.status = AuthStatus.unknown,
     this.user,
-    this.pendingPhone,
-    this.otpSent = false,
   });
   final AuthStatus status;
   final Person? user;
-  final String? pendingPhone;
-  final bool otpSent;
 
   AuthState copyWith({
     AuthStatus? status,
     Person? user,
     bool clearUser = false,
-    String? pendingPhone,
-    bool clearPendingPhone = false,
-    bool? otpSent,
   }) => AuthState(
     status: status ?? this.status,
     user: clearUser ? null : (user ?? this.user),
-    pendingPhone: clearPendingPhone
-        ? null
-        : (pendingPhone ?? this.pendingPhone),
-    otpSent: otpSent ?? this.otpSent,
   );
 }
 
-/// Sessions survive an app-restart in demo mode via the persisted flag in
-/// settings; the real implementation keeps refresh tokens in secure storage
-/// and rotates them (blueprint 11.1) — see `wireBackend` in the README.
 abstract class AuthRepository {
   Future<AuthState> signInWithEmail(String email, String password);
-  Future<AuthState> registerWithEmail(String email, String password);
-  Future<void> requestOtp(String phoneE164);
-  Future<AuthState> verifyOtp(String phoneE164, String code);
+  Future<AuthState> registerWithEmail(
+    String email,
+    String password, {
+    required String fullName,
+    required String phoneNumber,
+  });
   Future<void> signOut();
-}
-
-class MockAuthRepository implements AuthRepository {
-  Person? _user;
-
-  @override
-  Future<AuthState> signInWithEmail(String email, String password) async {
-    await Future<void>.delayed(const Duration(milliseconds: 550));
-    _user = Person(
-      id: 'me',
-      name: email.split('@').first,
-      initials: email.substring(0, 2).toUpperCase(),
-      communicationMode: CommunicationMode.sign,
-      isMe: true,
-    );
-    return AuthState(status: AuthStatus.signedIn, user: _user);
-  }
-
-  @override
-  Future<AuthState> registerWithEmail(String email, String password) =>
-      signInWithEmail(email, password);
-
-  @override
-  Future<void> requestOtp(String phoneE164) async {
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    // Real backend: POST /v1/auth/otp/request — delivered under 30s.
-  }
-
-  @override
-  Future<AuthState> verifyOtp(String phoneE164, String code) async {
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    if (code.length != 6) {
-      throw ApiException(400, 'bad_code', 'Enter the 6-digit code');
-    }
-    _user = MockData.me;
-    return AuthState(status: AuthStatus.signedIn, user: _user);
-  }
-
-  @override
-  Future<void> signOut() async {
-    _user = null;
-  }
 }
 
 /// Live implementation against your Core API (Section 8.2).
@@ -149,33 +93,22 @@ class LiveAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AuthState> registerWithEmail(String email, String password) async {
+  Future<AuthState> registerWithEmail(
+    String email,
+    String password, {
+    required String fullName,
+    required String phoneNumber,
+  }) async {
     final res = await ApiClient.I.post('/v1/auth/register', {
       'email': email,
       'password': password,
+      'fullName': fullName,
+      'phoneNumber': phoneNumber,
     });
     return _stateFromSession(
       res,
       fallbackId: email,
       fallbackName: email.split('@').first,
-    );
-  }
-
-  @override
-  Future<void> requestOtp(String phoneE164) async {
-    await ApiClient.I.post('/v1/auth/otp/request', {'phone': phoneE164});
-  }
-
-  @override
-  Future<AuthState> verifyOtp(String phoneE164, String code) async {
-    final res = await ApiClient.I.post('/v1/auth/otp/verify', {
-      'phone': phoneE164,
-      'code': code,
-    }, idempotencyKey: code);
-    return _stateFromSession(
-      res,
-      fallbackId: phoneE164,
-      fallbackName: phoneE164,
     );
   }
 
@@ -207,9 +140,19 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  Future<String?> registerWithEmail(String email, String password) async {
+  Future<String?> registerWithEmail(
+    String email,
+    String password, {
+    required String fullName,
+    required String phoneNumber,
+  }) async {
     try {
-      state = await _repo.registerWithEmail(email, password);
+      state = await _repo.registerWithEmail(
+        email,
+        password,
+        fullName: fullName,
+        phoneNumber: phoneNumber,
+      );
       notifyListeners();
       return null;
     } on ApiException catch (e) {
@@ -224,35 +167,9 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> requestOtp(String phone) async {
-    state = state.copyWith(pendingPhone: phone, otpSent: true);
-    notifyListeners();
-    await _repo.requestOtp(phone);
-  }
-
-  Future<String?> verifyOtp(String code) async {
-    try {
-      state = await _repo.verifyOtp(state.pendingPhone ?? '', code);
-      notifyListeners();
-      return null;
-    } on ApiException catch (e) {
-      return e.title;
-    } on Exception {
-      return 'Could not reach the server. Check the API URL and try again.';
-    }
-  }
-
   Future<void> signOut() async {
     await _repo.signOut();
     state = const AuthState(status: AuthStatus.signedOut);
     notifyListeners();
   }
-
-  /// Timer to keep the OTP dialog's resend countdown honest.
-  static const int resendSeconds = 30;
-
-  Stream<int> resendCountdown() => Stream.periodic(
-    const Duration(seconds: 1),
-    (i) => resendSeconds - i,
-  ).take(resendSeconds + 1);
 }
