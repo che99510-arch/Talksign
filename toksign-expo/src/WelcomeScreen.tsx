@@ -3,9 +3,9 @@ import { Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimen
 import { StatusBar } from 'expo-status-bar';
 import { C, SHADOW } from './theme';
 
-type Props = { onGetStarted: () => void };
+type Props = { onGetStarted: () => void; onLogin: () => void };
 
-export default function WelcomeScreen({ onGetStarted }: Props) {
+export default function WelcomeScreen({ onGetStarted, onLogin }: Props) {
   const { width } = useWindowDimensions();
   const isSmall = width < 360;
   const fadeAnim = useRef(new Animated.Value(0)).current;
@@ -62,9 +62,19 @@ export default function WelcomeScreen({ onGetStarted }: Props) {
         </Text>
         <Pressable
           onPress={onGetStarted}
+          accessibilityRole="button"
+          accessibilityLabel="Get Started"
           style={({ pressed }) => [s.btn, pressed && { opacity: 0.88 }]}
         >
           <Text style={s.btnText}>Get Started  →</Text>
+        </Pressable>
+        <Pressable
+          onPress={onLogin}
+          accessibilityRole="button"
+          accessibilityLabel="I already have an account"
+          style={({ pressed }) => [s.secondaryBtn, pressed && { opacity: 0.7 }]}
+        >
+          <Text style={s.secondaryBtnText}>I already have an account</Text>
         </Pressable>
         <Text style={s.terms}>
           By continuing you agree to our{' '}
@@ -181,6 +191,17 @@ const s = StyleSheet.create({
     ...SHADOW.blue,
   },
   btnText: { color: '#FFF', fontSize: 17, fontWeight: '700' },
+  secondaryBtn: {
+    borderRadius: 16,
+    minHeight: 52,
+    marginTop: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: C.primary,
+    backgroundColor: C.white,
+  },
+  secondaryBtnText: { color: C.primary, fontSize: 16, fontWeight: '700' },
   terms: {
     color: C.faint,
     fontSize: 11.5,

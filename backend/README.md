@@ -28,12 +28,31 @@ Email/password registration requires at least 8 characters and rejects common, a
 
 The development server prints HTTP request lines and auth events to the terminal running `manage.py runserver`. Auth logs report whether registration or login was received, rejected, or succeeded; passwords and tokens are never logged.
 
+## Tests
+
+```powershell
+python manage.py test api
+```
+
 ## Endpoints
 
 - `GET /health`
-- `POST /v1/auth/register` — `{ "fullName": "...", "phoneNumber": "...", "email": "...", "password": "..." }`
-- `POST /v1/auth/login` — `{ "email": "...", "password": "..." }`
-- `GET /v1/auth/me` — authenticated current-user profile
+
+Password auth and communication profile (used by the Expo app):
+
+- `POST /api/auth/register/` — `{ "email", "password", "full_name", "phone_number" }`; returns `201` with `{ user, access, refresh }`
+- `POST /api/auth/login/` — `{ "identifier", "password" }` where `identifier` is an email or phone number; returns `{ user, access, refresh }`
+- `POST /api/auth/token/refresh/` — `{ "refresh" }`; rotates the refresh token and returns a new pair
+- `POST /api/auth/token/blacklist/` — `{ "refresh" }`; revokes a refresh token on sign-out
+- `GET /api/auth/me/` and `PATCH /api/auth/me/` — current user, including `comm_mode`, `preferred_language`, `sign_system`, `accessibility_settings`, and `onboarding_completed`
+
+Access tokens last 60 minutes and refresh tokens last 30 days with rotation and blacklisting.
+
+Legacy and prototype routes (still active):
+
+- `POST /v1/auth/otp/request` and `POST /v1/auth/otp/verify` — phone code sign-in; the code is printed to the server console
+- `POST /v1/auth/profile/setup` — name and photo for new OTP users
+- `GET /v1/auth/me`, `POST /v1/auth/login`, `POST /v1/auth/register` — earlier email/password routes
 - `POST /v1/translate/text-to-sign` — authenticated; `{ "text": "..." }`
 - `POST /v1/feedback` — authenticated; persists the recognition feedback
 

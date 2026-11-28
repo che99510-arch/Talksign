@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import {
-  Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useAuth } from './AuthContext';
 import { C, SHADOW } from './theme';
-import { Person, Tab } from './types';
+import { CommMode, Person, PreferredLanguage, Tab, UserPatch } from './types';
 import { useResponsive } from './utils';
 
 const PEOPLE: Person[] = [
@@ -15,11 +16,20 @@ const PEOPLE: Person[] = [
   { id: '5', name: 'Dr. Aisha Patel', face: '👩🏽‍⚕️', color: '#E0F7FA', mode: 'Interpreter', last: 'Your next session is Friday', time: 'Sat', online: false, about: 'Certified BSL Interpreter', phone: '+44 7700 000005' },
 ];
 
-const STATUS_LIST = [
-  { id: 'me', name: 'My Status', face: '🙂', color: '#E3F2FD', time: 'Tap to add', isMe: true },
-  { id: '1', name: 'Amara', face: '👩🏽', color: '#E3F2FD', time: '2 min ago', isMe: false },
-  { id: '3', name: 'Grace', face: '👩🏿', color: '#FFF3E0', time: '1 hr ago', isMe: false },
+const COMM_OPTIONS: { id: CommMode; label: string }[] = [
+  { id: 'deaf', label: 'Deaf / sign' },
+  { id: 'non_speaking', label: 'Non-speaking' },
+  { id: 'hearing', label: 'Hearing' },
 ];
+
+const LANGUAGE_OPTIONS: { id: PreferredLanguage; label: string }[] = [
+  { id: 'en', label: 'English' },
+  { id: 'fr', label: 'Français' },
+];
+
+const CAPTION_MIN = 12;
+const CAPTION_MAX = 32;
+const CAPTION_STEP = 2;
 
 type Props = {
   onChat: (p: Person) => void;
@@ -37,32 +47,40 @@ export default function Dashboard(props: Props) {
   return (
     <View style={[s.root, { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: horizontalPadding > 18 ? horizontalPadding : 0 }]}>
       <StatusBar style="light" />
-      <TopBar tab={tab} onSettings={props.onSettings} />
+      <TopBar onSettings={props.onSettings} />
       <TabBar tab={tab} onSelect={setTab} />
       <View style={{ flex: 1 }}>
-        {tab === 'chats' && <ChatsTab {...props} />}
-        {tab === 'learn' && <LearnTab onText={props.onText} onLesson={props.onLesson} />}
+        {tab === 'chats' && <ChatsTab onChat={props.onChat} />}
         {tab === 'calls' && <CallsTab onCall={props.onCall} onCamera={props.onCamera} />}
-        {tab === 'me' && <MeTab onSettings={props.onSettings} />}
+        {tab === 'profile' && (
+          <ProfileTab onText={props.onText} onLesson={props.onLesson} onSettings={props.onSettings} />
+        )}
       </View>
-      <Pressable style={s.fab} onPress={() => props.onChat(PEOPLE[0])}>
-        <Text style={s.fabIcon}>{tab === 'chats' ? '💬' : tab === 'calls' ? '📞' : '✏️'}</Text>
-      </Pressable>
+      {tab !== 'profile' && (
+        <Pressable
+          style={s.fab}
+          onPress={() => props.onChat(PEOPLE[0])}
+          accessibilityRole="button"
+          accessibilityLabel={tab === 'chats' ? 'New chat' : 'New call'}
+        >
+          <Text style={s.fabIcon}>{tab === 'chats' ? '💬' : '📞'}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
 
-function TopBar({ tab, onSettings }: { tab: Tab; onSettings: () => void }) {
+function TopBar({ onSettings }: { onSettings: () => void }) {
   return (
     <View style={s.topBar}>
       <Text style={s.topBarTitle}>
         tok<Text style={s.topBarAccent}>Sign</Text>
       </Text>
       <View style={s.topBarActions}>
-        <Pressable style={s.topBarBtn}>
+        <Pressable style={s.topBarBtn} accessibilityRole="button" accessibilityLabel="Search">
           <Text style={s.topBarBtnIcon}>🔍</Text>
         </Pressable>
-        <Pressable style={s.topBarBtn} onPress={onSettings}>
+        <Pressable style={s.topBarBtn} onPress={onSettings} accessibilityRole="button" accessibilityLabel="Settings">
           <Text style={s.topBarBtnIcon}>⋮</Text>
         </Pressable>
       </View>
@@ -73,15 +91,21 @@ function TopBar({ tab, onSettings }: { tab: Tab; onSettings: () => void }) {
 function TabBar({ tab, onSelect }: { tab: Tab; onSelect: (t: Tab) => void }) {
   const tabs: { id: Tab; label: string }[] = [
     { id: 'chats', label: 'Chats' },
-    { id: 'learn', label: 'Learn' },
     { id: 'calls', label: 'Calls' },
-    { id: 'me', label: 'Me' },
+    { id: 'profile', label: 'Profile & Accessibility' },
   ];
   return (
     <View style={s.tabBar}>
       {tabs.map((t) => (
-        <Pressable key={t.id} onPress={() => onSelect(t.id)} style={s.tabItem}>
-          <Text style={[s.tabLabel, tab === t.id && s.tabLabelActive]}>{t.label}</Text>
+        <Pressable
+          key={t.id}
+          onPress={() => onSelect(t.id)}
+          accessibilityRole="tab"
+          accessibilityLabel={t.label}
+          accessibilityState={{ selected: tab === t.id }}
+          style={s.tabItem}
+        >
+          <Text style={[s.tabLabel, tab === t.id && s.tabLabelActive]} numberOfLines={1}>{t.label}</Text>
           {tab === t.id && <View style={s.tabUnderline} />}
         </Pressable>
       ))}
@@ -89,7 +113,7 @@ function TabBar({ tab, onSelect }: { tab: Tab; onSelect: (t: Tab) => void }) {
   );
 }
 
-function ChatsTab({ onChat, onCall }: Props) {
+function ChatsTab({ onChat }: { onChat: (p: Person) => void }) {
   const [search, setSearch] = useState('');
   const filtered = PEOPLE.filter((p) =>
     p.name.toLowerCase().includes(search.toLowerCase())
@@ -97,7 +121,6 @@ function ChatsTab({ onChat, onCall }: Props) {
 
   return (
     <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
-      {/* Search bar */}
       <View style={s.searchWrap}>
         <View style={s.searchBox}>
           <Text style={s.searchIcon}>🔍</Text>
@@ -107,27 +130,11 @@ function ChatsTab({ onChat, onCall }: Props) {
             placeholder="Search or start new chat"
             placeholderTextColor={C.faint}
             style={s.searchInput}
+            accessibilityLabel="Search chats"
           />
         </View>
       </View>
 
-      {/* Status row */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.statusRow} contentContainerStyle={s.statusContent}>
-        {STATUS_LIST.map((st) => (
-          <Pressable key={st.id} style={s.statusItem}>
-            <View style={[s.statusRing, st.isMe && s.statusRingMe]}>
-              <View style={[s.statusAvatar, { backgroundColor: st.color }]}>
-                <Text style={{ fontSize: 22 }}>{st.face}</Text>
-                {st.isMe && <View style={s.statusAddBtn}><Text style={s.statusAddIcon}>+</Text></View>}
-              </View>
-            </View>
-            <Text style={s.statusName} numberOfLines={1}>{st.name}</Text>
-            <Text style={s.statusTime}>{st.time}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
-
-      {/* Chats list */}
       <View style={s.sectionHeader}>
         <Text style={s.sectionTitle}>Recent</Text>
       </View>
@@ -141,7 +148,12 @@ function ChatsTab({ onChat, onCall }: Props) {
 function ChatRow({ person, onPress, showDivider }: { person: Person; onPress: () => void; showDivider: boolean }) {
   return (
     <>
-      <Pressable onPress={onPress} style={({ pressed }) => [s.chatRow, pressed && { backgroundColor: C.primaryLight }]}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`Chat with ${person.name}${person.unread ? `, ${person.unread} unread` : ''}`}
+        style={({ pressed }) => [s.chatRow, pressed && { backgroundColor: C.primaryLight }]}
+      >
         <View style={s.chatRowAvatarWrap}>
           <View style={[s.chatRowAvatar, { backgroundColor: person.color }]}>
             <Text style={{ fontSize: 24 }}>{person.face}</Text>
@@ -170,58 +182,6 @@ function ChatRow({ person, onPress, showDivider }: { person: Person; onPress: ()
   );
 }
 
-function LearnTab({ onText, onLesson }: { onText: () => void; onLesson: () => void }) {
-  const phraseList = [
-    { text: 'Good morning', signs: ['GOOD', 'MORNING'] },
-    { text: 'My name is …', signs: ['MY', 'NAME'] },
-    { text: 'How are you?', signs: ['HOW', 'YOU'] },
-    { text: 'Thank you', signs: ['THANK', 'YOU'] },
-    { text: 'I need help', signs: ['I', 'NEED', 'HELP'] },
-  ];
-  return (
-    <ScrollView contentContainerStyle={s.tabContent}>
-      <Text style={s.tabHeading}>BSL Learning</Text>
-      <Text style={s.tabSub}>Small steps make meaningful conversations.</Text>
-
-      <Pressable onPress={onText} style={s.featureCard}>
-        <View style={s.featureCardLeft}>
-          <Text style={s.featureCardEmoji}>🤟</Text>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={s.featureCardEyebrow}>SAY IT WITH SIGNS</Text>
-          <Text style={s.featureCardTitle}>Text to Sign</Text>
-          <Text style={s.featureCardSub}>Type a phrase and see BSL signs word by word.</Text>
-        </View>
-        <Text style={s.featureCardArrow}>›</Text>
-      </Pressable>
-
-      <Pressable onPress={onLesson} style={s.featureCard}>
-        <View style={[s.featureCardLeft, { backgroundColor: '#E8F5E9' }]}>
-          <Text style={s.featureCardEmoji}>📖</Text>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={s.featureCardEyebrow}>STRUCTURED LESSONS</Text>
-          <Text style={s.featureCardTitle}>Learn BSL</Text>
-          <Text style={s.featureCardSub}>8 units from greetings to full conversations.</Text>
-        </View>
-        <Text style={s.featureCardArrow}>›</Text>
-      </Pressable>
-
-      <Text style={[s.sectionTitle, { marginTop: 20, marginBottom: 12 }]}>Phrasebook</Text>
-      {phraseList.map((p) => (
-        <Pressable key={p.text} onPress={onText} style={s.phraseRow}>
-          <View style={s.phraseIcon}><Text style={{ fontSize: 18 }}>🖐️</Text></View>
-          <View style={{ flex: 1 }}>
-            <Text style={s.phraseText}>{p.text}</Text>
-            <Text style={s.phraseSigns}>{p.signs.join(' · ')}</Text>
-          </View>
-          <Text style={{ color: C.faint, fontSize: 18 }}>›</Text>
-        </Pressable>
-      ))}
-    </ScrollView>
-  );
-}
-
 function CallsTab({ onCall, onCamera }: { onCall: (audio: boolean) => void; onCamera: () => void }) {
   const recentCalls = [
     { name: 'Amara Okoye', face: '👩🏽', color: '#E3F2FD', type: 'video', time: 'Today, 9:42', missed: false },
@@ -232,19 +192,19 @@ function CallsTab({ onCall, onCamera }: { onCall: (audio: boolean) => void; onCa
     <ScrollView contentContainerStyle={s.tabContent}>
       <Text style={s.tabHeading}>Calls</Text>
       <View style={s.callBtnsRow}>
-        <Pressable onPress={() => onCall(false)} style={s.callTypeBtn}>
+        <Pressable onPress={() => onCall(false)} accessibilityRole="button" accessibilityLabel="Start video call" style={s.callTypeBtn}>
           <View style={[s.callTypeBtnIcon, { backgroundColor: C.primaryLight }]}>
             <Text style={{ fontSize: 26 }}>📹</Text>
           </View>
           <Text style={s.callTypeBtnLabel}>Video Call</Text>
         </Pressable>
-        <Pressable onPress={() => onCall(true)} style={s.callTypeBtn}>
+        <Pressable onPress={() => onCall(true)} accessibilityRole="button" accessibilityLabel="Start audio call" style={s.callTypeBtn}>
           <View style={[s.callTypeBtnIcon, { backgroundColor: '#E8F5E9' }]}>
             <Text style={{ fontSize: 26 }}>📞</Text>
           </View>
           <Text style={s.callTypeBtnLabel}>Audio Call</Text>
         </Pressable>
-        <Pressable onPress={onCamera} style={s.callTypeBtn}>
+        <Pressable onPress={onCamera} accessibilityRole="button" accessibilityLabel="Open sign camera" style={s.callTypeBtn}>
           <View style={[s.callTypeBtnIcon, { backgroundColor: '#FFF3E0' }]}>
             <Text style={{ fontSize: 26 }}>🤟</Text>
           </View>
@@ -264,7 +224,12 @@ function CallsTab({ onCall, onCamera }: { onCall: (audio: boolean) => void; onCa
               {c.missed ? '↙ Missed · ' : c.type === 'video' ? '📹 ' : '📞 '}{c.time}
             </Text>
           </View>
-          <Pressable onPress={() => onCall(c.type === 'audio')} style={s.callRowBtn}>
+          <Pressable
+            onPress={() => onCall(c.type === 'audio')}
+            accessibilityRole="button"
+            accessibilityLabel={`Call ${c.name}`}
+            style={s.callRowBtn}
+          >
             <Text style={{ fontSize: 20 }}>{c.type === 'video' ? '📹' : '📞'}</Text>
           </Pressable>
         </View>
@@ -273,38 +238,155 @@ function CallsTab({ onCall, onCamera }: { onCall: (audio: boolean) => void; onCa
   );
 }
 
-function MeTab({ onSettings }: { onSettings: () => void }) {
-  const self = { face: '🙂', color: '#E3F2FD' };
+function ProfileTab({ onText, onLesson, onSettings }: { onText: () => void; onLesson: () => void; onSettings: () => void }) {
+  const { state, saveProfile, signOut } = useAuth();
+  if (state.status !== 'signedIn') return null;
+  const { user } = state;
+  const a11y = user.accessibility_settings;
+
+  const update = async (patch: UserPatch) => {
+    try {
+      await saveProfile(patch);
+    } catch (err) {
+      Alert.alert('Could not save', err instanceof Error ? err.message : 'Please try again.');
+    }
+  };
+
+  const confirmSignOut = () => {
+    Alert.alert('Sign out?', 'You will need to sign in again to use TokSign.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: () => { void signOut(); } },
+    ]);
+  };
+
+  const commLabel = COMM_OPTIONS.find((o) => o.id === user.comm_mode)?.label ?? 'Not set';
+
   return (
     <ScrollView contentContainerStyle={s.tabContent}>
       <View style={s.profileHero}>
-        <View style={[s.profileAvatar, { backgroundColor: self.color }]}>
-          <Text style={{ fontSize: 48 }}>{self.face}</Text>
+        <View style={s.profileAvatar}>
+          <Text style={{ fontSize: 44 }}>🙂</Text>
         </View>
-        <Text style={s.profileName}>You</Text>
-        <Text style={s.profileAbout}>Sign language: BSL 🤟</Text>
-        <Pressable style={s.profileEditBtn}>
-          <Text style={s.profileEditText}>Edit Profile</Text>
-        </Pressable>
+        <Text style={s.profileName}>{user.full_name || user.email}</Text>
+        <Text style={s.profileAbout}>{user.phone_number || user.email}</Text>
+        <Text style={s.profileAbout}>Communicates via: {commLabel}</Text>
       </View>
 
-      <View style={s.statsRow}>
-        {[{ n: '3', l: 'Day streak' }, { n: '12', l: 'Signs learned' }, { n: '4', l: 'Conversations' }].map((st) => (
-          <View key={st.l} style={s.statCard}>
-            <Text style={s.statNum}>{st.n}</Text>
-            <Text style={s.statLabel}>{st.l}</Text>
-          </View>
-        ))}
+      <Text style={s.groupTitle}>Communication</Text>
+      <Text style={s.fieldLabel}>I communicate as</Text>
+      <View style={s.chipRow}>
+        {COMM_OPTIONS.map((o) => {
+          const selected = user.comm_mode === o.id;
+          return (
+            <Pressable
+              key={o.id}
+              onPress={() => update({ comm_mode: o.id })}
+              accessibilityRole="radio"
+              accessibilityLabel={o.label}
+              accessibilityState={{ checked: selected }}
+              style={[s.chip, selected && s.chipSelected]}
+            >
+              <Text style={[s.chipText, selected && s.chipTextSelected]}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Text style={s.fieldLabel}>App language</Text>
+      <View style={s.chipRow}>
+        {LANGUAGE_OPTIONS.map((o) => {
+          const selected = user.preferred_language === o.id;
+          return (
+            <Pressable
+              key={o.id}
+              onPress={() => update({ preferred_language: o.id })}
+              accessibilityRole="radio"
+              accessibilityLabel={o.label}
+              accessibilityState={{ checked: selected }}
+              style={[s.chip, selected && s.chipSelected]}
+            >
+              <Text style={[s.chipText, selected && s.chipTextSelected]}>{o.label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
 
+      <Text style={s.groupTitle}>Accessibility</Text>
+      <View style={s.settingRow}>
+        <View style={s.settingText}>
+          <Text style={s.settingLabel}>Caption text size</Text>
+          <Text style={s.settingSub}>{a11y.caption_font_size} pt</Text>
+        </View>
+        <View style={s.stepper}>
+          <Pressable
+            onPress={() => update({ accessibility_settings: { caption_font_size: Math.max(CAPTION_MIN, a11y.caption_font_size - CAPTION_STEP) } })}
+            disabled={a11y.caption_font_size <= CAPTION_MIN}
+            accessibilityRole="button"
+            accessibilityLabel="Decrease caption size"
+            accessibilityState={{ disabled: a11y.caption_font_size <= CAPTION_MIN }}
+            style={s.stepBtn}
+          >
+            <Text style={s.stepText}>A−</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => update({ accessibility_settings: { caption_font_size: Math.min(CAPTION_MAX, a11y.caption_font_size + CAPTION_STEP) } })}
+            disabled={a11y.caption_font_size >= CAPTION_MAX}
+            accessibilityRole="button"
+            accessibilityLabel="Increase caption size"
+            accessibilityState={{ disabled: a11y.caption_font_size >= CAPTION_MAX }}
+            style={s.stepBtn}
+          >
+            <Text style={s.stepText}>A+</Text>
+          </Pressable>
+        </View>
+      </View>
+      <View style={s.settingRow}>
+        <View style={s.settingText}>
+          <Text style={s.settingLabel}>High contrast</Text>
+          <Text style={s.settingSub}>Stronger colours for text and buttons</Text>
+        </View>
+        <Switch
+          value={a11y.high_contrast}
+          onValueChange={(v) => update({ accessibility_settings: { high_contrast: v } })}
+          accessibilityLabel="High contrast"
+        />
+      </View>
+      <View style={s.settingRow}>
+        <View style={s.settingText}>
+          <Text style={s.settingLabel}>Auto-play sign clips</Text>
+          <Text style={s.settingSub}>Play sign videos as soon as they load</Text>
+        </View>
+        <Switch
+          value={a11y.auto_play_sign_clips}
+          onValueChange={(v) => update({ accessibility_settings: { auto_play_sign_clips: v } })}
+          accessibilityLabel="Auto-play sign clips"
+        />
+      </View>
+
+      <Text style={s.groupTitle}>Learn</Text>
+      <Pressable onPress={onText} accessibilityRole="button" accessibilityLabel="Text to Sign" style={s.meRow}>
+        <View style={s.meRowIcon}><Text style={{ fontSize: 20 }}>🤟</Text></View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.meRowLabel}>Text to Sign</Text>
+          <Text style={s.meRowSub}>Type a phrase and see signs word by word</Text>
+        </View>
+        <Text style={{ color: C.faint, fontSize: 18 }}>›</Text>
+      </Pressable>
+      <Pressable onPress={onLesson} accessibilityRole="button" accessibilityLabel="Learn BSL lessons" style={s.meRow}>
+        <View style={s.meRowIcon}><Text style={{ fontSize: 20 }}>📖</Text></View>
+        <View style={{ flex: 1 }}>
+          <Text style={s.meRowLabel}>Learn BSL</Text>
+          <Text style={s.meRowSub}>8 units from greetings to full conversations</Text>
+        </View>
+        <Text style={{ color: C.faint, fontSize: 18 }}>›</Text>
+      </Pressable>
+
+      <Text style={s.groupTitle}>Account</Text>
       {[
-        { icon: '♿', label: 'Accessibility', sub: 'Captions, text size, motion' },
         { icon: '🔒', label: 'Privacy & Security', sub: 'Consent, data, permissions' },
         { icon: '🔔', label: 'Notifications', sub: 'Alerts, sounds, vibration' },
-        { icon: '💬', label: 'Chats', sub: 'Backup, wallpaper, history' },
         { icon: '❓', label: 'Help', sub: 'FAQ, contact us, report' },
       ].map((item) => (
-        <Pressable key={item.label} onPress={onSettings} style={s.meRow}>
+        <Pressable key={item.label} onPress={onSettings} accessibilityRole="button" accessibilityLabel={item.label} style={s.meRow}>
           <View style={s.meRowIcon}><Text style={{ fontSize: 20 }}>{item.icon}</Text></View>
           <View style={{ flex: 1 }}>
             <Text style={s.meRowLabel}>{item.label}</Text>
@@ -313,6 +395,14 @@ function MeTab({ onSettings }: { onSettings: () => void }) {
           <Text style={{ color: C.faint, fontSize: 18 }}>›</Text>
         </Pressable>
       ))}
+      <Pressable
+        onPress={confirmSignOut}
+        accessibilityRole="button"
+        accessibilityLabel="Sign out"
+        style={({ pressed }) => [s.signOutBtn, pressed && { opacity: 0.8 }]}
+      >
+        <Text style={s.signOutText}>Sign out</Text>
+      </Pressable>
     </ScrollView>
   );
 }
@@ -327,13 +417,13 @@ const s = StyleSheet.create({
   topBarTitle: { fontSize: 24, fontWeight: '800', color: '#FFF', letterSpacing: -0.5 },
   topBarAccent: { color: '#A8D8FF' },
   topBarActions: { flexDirection: 'row', gap: 4 },
-  topBarBtn: { padding: 8 },
+  topBarBtn: { padding: 8, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   topBarBtnIcon: { fontSize: 20, color: '#FFF' },
   tabBar: {
     flexDirection: 'row', backgroundColor: C.primary,
     paddingHorizontal: 4, paddingBottom: 0,
   },
-  tabItem: { flex: 1, alignItems: 'center', paddingVertical: 10 },
+  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48, paddingVertical: 10 },
   tabLabel: { fontSize: 13, fontWeight: '600', color: '#FFFFFFAA', letterSpacing: 0.3 },
   tabLabelActive: { color: '#FFF', fontWeight: '700' },
   tabUnderline: { height: 3, width: '60%', backgroundColor: '#FFF', borderRadius: 2, marginTop: 6 },
@@ -345,28 +435,6 @@ const s = StyleSheet.create({
   },
   searchIcon: { fontSize: 16 },
   searchInput: { flex: 1, fontSize: 14, color: C.ink },
-  statusRow: { backgroundColor: C.bg, borderBottomWidth: 1, borderBottomColor: C.line },
-  statusContent: { paddingHorizontal: 12, paddingVertical: 10, gap: 16 },
-  statusItem: { alignItems: 'center', width: 68 },
-  statusRing: {
-    width: 58, height: 58, borderRadius: 29,
-    borderWidth: 2.5, borderColor: C.primary,
-    padding: 2, marginBottom: 5,
-  },
-  statusRingMe: { borderColor: C.line, borderStyle: 'dashed' },
-  statusAvatar: {
-    flex: 1, borderRadius: 26,
-    alignItems: 'center', justifyContent: 'center', position: 'relative',
-  },
-  statusAddBtn: {
-    position: 'absolute', right: -2, bottom: -2,
-    width: 18, height: 18, borderRadius: 9,
-    backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1.5, borderColor: C.white,
-  },
-  statusAddIcon: { color: '#FFF', fontSize: 12, fontWeight: '800', lineHeight: 14 },
-  statusName: { fontSize: 11, color: C.inkMid, fontWeight: '600', textAlign: 'center' },
-  statusTime: { fontSize: 10, color: C.faint, textAlign: 'center', marginTop: 1 },
   sectionHeader: { paddingHorizontal: 16, paddingVertical: 8, backgroundColor: C.bgGrey },
   sectionTitle: { fontSize: 13, fontWeight: '700', color: C.muted, letterSpacing: 0.5, paddingHorizontal: 16 },
   chatRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.bg },
@@ -400,32 +468,6 @@ const s = StyleSheet.create({
   fabIcon: { fontSize: 26 },
   tabContent: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 40 },
   tabHeading: { fontSize: 26, fontWeight: '800', color: C.ink, letterSpacing: -0.5, marginBottom: 4 },
-  tabSub: { fontSize: 14, color: C.muted, marginBottom: 20, lineHeight: 20 },
-  featureCard: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    backgroundColor: C.white, borderRadius: 18, padding: 16, marginBottom: 12,
-    ...SHADOW.sm,
-  },
-  featureCardLeft: {
-    width: 52, height: 52, borderRadius: 16,
-    backgroundColor: C.primaryLight, alignItems: 'center', justifyContent: 'center',
-  },
-  featureCardEmoji: { fontSize: 26 },
-  featureCardEyebrow: { fontSize: 9, fontWeight: '800', color: C.primary, letterSpacing: 1, marginBottom: 2 },
-  featureCardTitle: { fontSize: 16, fontWeight: '700', color: C.ink },
-  featureCardSub: { fontSize: 12.5, color: C.muted, marginTop: 2, lineHeight: 17 },
-  featureCardArrow: { fontSize: 24, color: C.faint },
-  phraseRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 12,
-    backgroundColor: C.white, borderRadius: 14, padding: 14, marginBottom: 8,
-    ...SHADOW.sm,
-  },
-  phraseIcon: {
-    width: 40, height: 40, borderRadius: 12,
-    backgroundColor: C.primaryLight, alignItems: 'center', justifyContent: 'center',
-  },
-  phraseText: { fontSize: 14.5, fontWeight: '600', color: C.ink },
-  phraseSigns: { fontSize: 11.5, color: C.muted, marginTop: 2 },
   callBtnsRow: { flexDirection: 'row', gap: 12, marginBottom: 8 },
   callTypeBtn: { flex: 1, alignItems: 'center', gap: 8 },
   callTypeBtnIcon: {
@@ -440,29 +482,43 @@ const s = StyleSheet.create({
   callRowAvatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   callRowName: { fontSize: 15, fontWeight: '600', color: C.ink },
   callRowMeta: { fontSize: 12.5, color: C.muted, marginTop: 2 },
-  callRowBtn: { padding: 8 },
-  profileHero: { alignItems: 'center', paddingVertical: 24 },
+  callRowBtn: { padding: 8, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  profileHero: { alignItems: 'center', paddingVertical: 20 },
   profileAvatar: {
-    width: 90, height: 90, borderRadius: 45,
+    width: 90, height: 90, borderRadius: 45, backgroundColor: C.primaryLight,
     alignItems: 'center', justifyContent: 'center', marginBottom: 12, ...SHADOW.sm,
   },
-  profileName: { fontSize: 22, fontWeight: '800', color: C.ink },
-  profileAbout: { fontSize: 14, color: C.muted, marginTop: 4 },
-  profileEditBtn: {
-    marginTop: 12, paddingHorizontal: 24, paddingVertical: 8,
-    borderRadius: 999, borderWidth: 1.5, borderColor: C.primary,
+  profileName: { fontSize: 22, fontWeight: '800', color: C.ink, textAlign: 'center' },
+  profileAbout: { fontSize: 14, color: C.muted, marginTop: 4, textAlign: 'center' },
+  groupTitle: {
+    fontSize: 13, fontWeight: '800', color: C.primary, letterSpacing: 0.6,
+    textTransform: 'uppercase', marginTop: 22, marginBottom: 8,
   },
-  profileEditText: { color: C.primary, fontWeight: '700', fontSize: 13 },
-  statsRow: { flexDirection: 'row', gap: 10, marginBottom: 24 },
-  statCard: {
-    flex: 1, backgroundColor: C.primaryLight, borderRadius: 16,
-    alignItems: 'center', paddingVertical: 14, ...SHADOW.sm,
+  fieldLabel: { fontSize: 13, fontWeight: '600', color: C.inkMid, marginTop: 8, marginBottom: 8 },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    minHeight: 48, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1.5, borderColor: C.line,
+    backgroundColor: C.white, alignItems: 'center', justifyContent: 'center',
   },
-  statNum: { fontSize: 22, fontWeight: '800', color: C.primary },
-  statLabel: { fontSize: 11, color: C.muted, marginTop: 3, textAlign: 'center' },
+  chipSelected: { borderColor: C.primary, backgroundColor: C.primaryLight },
+  chipText: { fontSize: 14, fontWeight: '600', color: C.inkMid },
+  chipTextSelected: { color: C.primaryDark, fontWeight: '700' },
+  settingRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56,
+    paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line,
+  },
+  settingText: { flex: 1 },
+  settingLabel: { fontSize: 15, fontWeight: '600', color: C.ink },
+  settingSub: { fontSize: 12.5, color: C.muted, marginTop: 2 },
+  stepper: { flexDirection: 'row', gap: 8 },
+  stepBtn: {
+    minWidth: 48, minHeight: 48, borderRadius: 12, borderWidth: 1.5, borderColor: C.primary,
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10,
+  },
+  stepText: { fontSize: 16, fontWeight: '800', color: C.primary },
   meRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 14,
-    paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.line,
+    flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56,
+    paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.line,
   },
   meRowIcon: {
     width: 42, height: 42, borderRadius: 13,
@@ -470,6 +526,11 @@ const s = StyleSheet.create({
   },
   meRowLabel: { fontSize: 15, fontWeight: '600', color: C.ink },
   meRowSub: { fontSize: 12, color: C.muted, marginTop: 2 },
+  signOutBtn: {
+    marginTop: 28, minHeight: 52, borderRadius: 14, borderWidth: 1.5, borderColor: C.red,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  signOutText: { fontSize: 16, fontWeight: '700', color: C.red },
 });
 
 export { PEOPLE };

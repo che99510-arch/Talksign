@@ -1,6 +1,10 @@
 from django.urls import path
+from rest_framework_simplejwt.views import TokenBlacklistView, TokenRefreshView
 
 from .views import (
+    ApiLoginView,
+    ApiMeView,
+    ApiRegisterView,
     EmailLoginView,
     EmailRegisterView,
     FeedbackView,
@@ -14,6 +18,13 @@ from .views import (
 
 urlpatterns = [
     path('health', HealthView.as_view(), name='health'),
+
+    # Communication-profile auth
+    path('api/auth/register/', ApiRegisterView.as_view(), name='api-register'),
+    path('api/auth/login/', ApiLoginView.as_view(), name='api-login'),
+    path('api/auth/token/refresh/', TokenRefreshView.as_view(), name='api-token-refresh'),
+    path('api/auth/token/blacklist/', TokenBlacklistView.as_view(), name='api-token-blacklist'),
+    path('api/auth/me/', ApiMeView.as_view(), name='api-me'),
 
     # OTP authentication (primary flow)
     path('v1/auth/otp/request', OTPRequestView.as_view(), name='otp-request'),

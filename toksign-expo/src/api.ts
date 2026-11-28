@@ -1,5 +1,6 @@
 export type AuthSession = {
   accessToken: string;
+  refreshToken: string;
   userId: string;
   name: string;
   phoneNumber: string;
@@ -8,10 +9,40 @@ export type AuthSession = {
 };
 
 export class ApiRequestError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly fieldErrors: Record<string, string> = {},
+  ) {
     super(message);
     this.name = 'ApiRequestError';
   }
+}
+
+export function errorFromPayload(data: Record<string, unknown>, status: number): ApiRequestError {
+  const fieldErrors: Record<string, string> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (key === 'detail' || key === 'error') continue;
+    const first = Array.isArray(value)
+      ? value.find((x): x is string => typeof x === 'string')
+      : typeof value === 'string'
+      ? value
+      : undefined;
+    if (first) fieldErrors[key] = first;
+  }
+  const detail = Array.isArray(data.detail)
+    ? (data.detail as unknown[])
+        .filter((x): x is string => typeof x === 'string')
+        .join(' ')
+    : typeof data.detail === 'string'
+    ? data.detail
+    : '';
+  const message =
+    detail ||
+    (typeof data.error === 'string' && data.error) ||
+    Object.values(fieldErrors)[0] ||
+    `Request failed (${status}).`;
+  return new ApiRequestError(message, status, fieldErrors);
 }
 
 export const API_BASE_URL = (
@@ -20,7 +51,7 @@ export const API_BASE_URL = (
 
 const REQUEST_TIMEOUT_MS = 20_000;
 
-async function fetchWithTimeout<T>(
+export async function fetchWithTimeout<T>(
   url: string,
   options: RequestInit,
   handleResponse: (response: Response) => Promise<T>,
@@ -72,20 +103,7 @@ async function post(
         payload !== null && typeof payload === 'object' && !Array.isArray(payload)
           ? (payload as Record<string, unknown>)
           : {};
-      if (!response.ok) {
-        const detail = Array.isArray(data.detail)
-          ? (data.detail as unknown[])
-              .filter((x): x is string => typeof x === 'string')
-              .join(' ')
-          : typeof data.detail === 'string'
-          ? data.detail
-          : '';
-        const message =
-          detail ||
-          (typeof data.error === 'string' && data.error) ||
-          `Request failed (${response.status}).`;
-        throw new ApiRequestError(message, response.status);
-      }
+      if (!response.ok) throw errorFromPayload(data, response.status);
       return data;
     },
   );
@@ -125,28 +143,11 @@ function parseSession(data: Record<string, unknown>): AuthSession {
   }
   return {
     accessToken: data.accessToken,
+    refreshToken: typeof data.refreshToken === 'string' ? data.refreshToken : '',
     userId: typeof data.userId === 'string' ? data.userId : '',
     name: typeof data.name === 'string' ? data.name : '',
     phoneNumber: typeof data.phoneNumber === 'string' ? data.phoneNumber : '',
     photoUrl: typeof data.photoUrl === 'string' ? data.photoUrl : '',
     isNewUser: data.isNewUser === true,
   };
-}
-
-// ---------------------------------------------------------------------------
-// Session verification
-// ---------------------------------------------------------------------------
-
-export async function verifySession(token: string): Promise<void> {
-  const response = await fetchWithTimeout(
-    `${API_BASE_URL}/v1/auth/me`,
-    { headers: { Authorization: `Bearer ${token}` } },
-    async (r) => r,
-  );
-  if (response.status === 401) {
-    throw new ApiRequestError('Your session has expired. Please sign in again.', 401);
-  }
-  if (!response.ok) {
-    throw new ApiRequestError(`Session check failed (${response.status}).`, response.status);
-  }
 }

@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import {
-  Platform, Pressable, ScrollView, StyleSheet,
+  Alert, Platform, Pressable, ScrollView, StyleSheet,
   Switch, Text, TextInput, View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useAuth } from './AuthContext';
 import { C, SHADOW } from './theme';
 
 type BackProps = { onBack: () => void };
@@ -195,13 +196,29 @@ export function LessonScreen({ onBack }: BackProps) {
 
 // ─── Settings ─────────────────────────────────────────────────────────────────
 
-type SettingsState = { captions: boolean; highContrast: boolean; reduceMotion: boolean; haptics: boolean; signConsent: boolean };
+type SettingsState = { captions: boolean; reduceMotion: boolean; haptics: boolean; signConsent: boolean };
 
 export function SettingsScreen({ onBack }: BackProps) {
+  const { state, saveProfile, signOut } = useAuth();
   const [settings, setSettings] = useState<SettingsState>({
-    captions: true, highContrast: false, reduceMotion: false, haptics: true, signConsent: false,
+    captions: true, reduceMotion: false, haptics: true, signConsent: false,
   });
   const toggle = (k: keyof SettingsState) => setSettings((p) => ({ ...p, [k]: !p[k] }));
+  if (state.status !== 'signedIn') return null;
+  const highContrast = state.user.accessibility_settings.high_contrast;
+
+  const toggleHighContrast = () => {
+    saveProfile({ accessibility_settings: { high_contrast: !highContrast } }).catch((err: unknown) => {
+      Alert.alert('Could not save', err instanceof Error ? err.message : 'Please try again.');
+    });
+  };
+
+  const confirmSignOut = () => {
+    Alert.alert('Sign out?', 'You will need to sign in again to use TokSign.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign out', style: 'destructive', onPress: () => { void signOut(); } },
+    ]);
+  };
 
   return (
     <View style={s.root}>
@@ -216,7 +233,7 @@ export function SettingsScreen({ onBack }: BackProps) {
       <ScrollView contentContainerStyle={s.pageScroll}>
         <Text style={s.settingsSection}>ACCESSIBILITY</Text>
         <SettingRow icon="💬" title="Live Captions" sub="Show speech as readable text" value={settings.captions} onChange={() => toggle('captions')} />
-        <SettingRow icon="👁️" title="High Contrast" sub="Strengthen text and borders" value={settings.highContrast} onChange={() => toggle('highContrast')} />
+        <SettingRow icon="👁️" title="High Contrast" sub="Strengthen text and borders" value={highContrast} onChange={toggleHighContrast} />
         <SettingRow icon="🌀" title="Reduce Motion" sub="Use simpler transitions" value={settings.reduceMotion} onChange={() => toggle('reduceMotion')} />
         <SettingRow icon="📳" title="Haptic Feedback" sub="Small taps for key actions" value={settings.haptics} onChange={() => toggle('haptics')} />
         <Text style={[s.settingsSection, { marginTop: 24 }]}>PRIVACY AND CONSENT</Text>
@@ -232,7 +249,7 @@ export function SettingsScreen({ onBack }: BackProps) {
           <Text style={s.privacyNoteText}>TokSign helps with communication and can make mistakes. It does not replace a qualified human interpreter.</Text>
         </View>
         <Text style={[s.settingsSection, { marginTop: 24 }]}>ACCOUNT</Text>
-        <Pressable style={s.dangerRow}>
+        <Pressable style={s.dangerRow} onPress={confirmSignOut} accessibilityRole="button" accessibilityLabel="Sign out">
           <Text style={{ fontSize: 20 }}>🚪</Text>
           <Text style={s.dangerText}>Sign Out</Text>
         </Pressable>
