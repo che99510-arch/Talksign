@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from .images import ImageRejected, process_profile_photo
 from .models import OTPChallenge, UserProfile
 from .phone import normalize_phone
 from .serializers import (
@@ -23,6 +24,8 @@ from .serializers import (
     LoginSerializer,
     RegisterSerializer,
     UserSerializer,
+    normalize_username,
+    username_problem,
 )
 
 
@@ -477,10 +480,49 @@ class ApiLoginView(APIView):
 
 class ApiMeView(APIView):
     def get(self, request):
-        return Response(UserSerializer(_profile_for(request.user)).data)
+        return Response(UserSerializer(_profile_for(request.user), context={'request': request}).data)
 
     def patch(self, request):
-        serializer = UserSerializer(_profile_for(request.user), data=request.data, partial=True)
+        profile = _profile_for(request.user)
+        serializer = UserSerializer(profile, data=request.data, partial=True, context={'request': request})
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        try:
+            serializer.save()
+        except IntegrityError:
+            return Response({'username': ['That username is already taken.']}, status=status.HTTP_400_BAD_REQUEST)
         return Response(serializer.data)
+
+
+class ApiUsernameCheckView(APIView):
+    def get(self, request):
+        username = normalize_username(request.query_params.get('username'))
+        if not username:
+            return Response({'username': '', 'available': False, 'reason': 'Enter a username.'})
+        problem = username_problem(username, exclude_pk=_profile_for(request.user).pk)
+        return Response({'username': username, 'available': problem is None, 'reason': problem})
+
+
+class ApiProfilePictureView(APIView):
+    def post(self, request):
+        upload = request.FILES.get('photo')
+        if upload is None:
+            return Response({'photo': ['Choose a photo to upload.']}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            content = process_profile_photo(upload)
+        except ImageRejected as exc:
+            return Response({'photo': [str(exc)]}, status=status.HTTP_400_BAD_REQUEST)
+
+        profile = _profile_for(request.user)
+        previous = profile.profile_picture.name if profile.profile_picture else None
+        profile.profile_picture.save('photo.jpg', content, save=True)
+        if previous:
+            profile.profile_picture.storage.delete(previous)
+        return Response(UserSerializer(profile, context={'request': request}).data)
+
+    def delete(self, request):
+        profile = _profile_for(request.user)
+        if profile.profile_picture:
+            profile.profile_picture.storage.delete(profile.profile_picture.name)
+            profile.profile_picture = None
+            profile.save(update_fields=['profile_picture'])
+        return Response(UserSerializer(profile, context={'request': request}).data)

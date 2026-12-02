@@ -1,7 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { Hand, PlayCircle } from 'lucide-react-native';
 import { C, SHADOW } from './theme';
+import TourOverlay from './TourOverlay';
 
 type Props = { onGetStarted: () => void; onLogin: () => void };
 
@@ -11,6 +13,7 @@ export default function WelcomeScreen({ onGetStarted, onLogin }: Props) {
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
   const scaleAnim = useRef(new Animated.Value(0.85)).current;
+  const [tourOpen, setTourOpen] = useState(false);
 
   useEffect(() => {
     Animated.sequence([
@@ -37,7 +40,7 @@ export default function WelcomeScreen({ onGetStarted, onLogin }: Props) {
       {/* Top section — logo */}
       <Animated.View style={[s.topSection, { opacity: fadeAnim, transform: [{ scale: scaleAnim }] }]}>
         <View style={s.logoBox}>
-          <Text style={s.logoEmoji}>✋</Text>
+          <Hand size={40} color="#FFFFFF" strokeWidth={1.8} />
         </View>
         <Text style={s.appName}>
           tok<Text style={s.appNameAccent}>Sign</Text>
@@ -76,11 +79,21 @@ export default function WelcomeScreen({ onGetStarted, onLogin }: Props) {
         >
           <Text style={s.secondaryBtnText}>I already have an account</Text>
         </Pressable>
+        <Pressable
+          onPress={() => setTourOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Play tour"
+          style={({ pressed }) => [s.tourBtn, pressed && { opacity: 0.7 }]}
+        >
+          <PlayCircle size={20} color={C.primary} strokeWidth={2} />
+          <Text style={s.tourBtnText}>Play Tour</Text>
+        </Pressable>
         <Text style={s.terms}>
           By continuing you agree to our{' '}
           <Text style={s.termsLink}>Terms & Privacy Policy</Text>
         </Text>
       </Animated.View>
+      <TourOverlay visible={tourOpen} appName="TokSign" onClose={() => setTourOpen(false)} />
     </ScrollView>
   );
 }
@@ -126,7 +139,6 @@ const s = StyleSheet.create({
     marginBottom: 16,
     ...SHADOW.blue,
   },
-  logoEmoji: { fontSize: 44 },
   appName: {
     fontSize: 40,
     fontWeight: '800',
@@ -209,5 +221,14 @@ const s = StyleSheet.create({
     marginTop: 16,
     lineHeight: 17,
   },
+  tourBtn: {
+    minHeight: 48,
+    marginTop: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  tourBtnText: { color: C.primary, fontSize: 15, fontWeight: '700' },
   termsLink: { color: C.primary, fontWeight: '600' },
 });

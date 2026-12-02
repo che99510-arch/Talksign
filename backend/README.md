@@ -28,6 +28,10 @@ Email/password registration requires at least 8 characters and rejects common, a
 
 The development server prints HTTP request lines and auth events to the terminal running `manage.py runserver`. Auth logs report whether registration or login was received, rejected, or succeeded; passwords and tokens are never logged.
 
+## Media
+
+Profile photos are saved under `backend/media/` (ignored by git) and served at `/media/` while `DJANGO_DEBUG` is true. Image handling uses Pillow, which `requirements.txt` installs.
+
 ## Tests
 
 ```powershell
@@ -44,7 +48,10 @@ Password auth and communication profile (used by the Expo app):
 - `POST /api/auth/login/` — `{ "identifier", "password" }` where `identifier` is an email or phone number; returns `{ user, access, refresh }`
 - `POST /api/auth/token/refresh/` — `{ "refresh" }`; rotates the refresh token and returns a new pair
 - `POST /api/auth/token/blacklist/` — `{ "refresh" }`; revokes a refresh token on sign-out
-- `GET /api/auth/me/` and `PATCH /api/auth/me/` — current user, including `comm_mode`, `preferred_language`, `sign_system`, `accessibility_settings`, and `onboarding_completed`
+- `GET /api/auth/me/` and `PATCH /api/auth/me/` — current user, including `comm_mode`, `preferred_language`, `sign_system`, `accessibility_settings`, and `onboarding_completed`, `display_name`, `username` (stored lowercase; `@` is stripped; 3–30 letters, numbers or underscores; unique), `profile_picture_url`, and `tour_status` (`pending`, `completed` or `skipped`)
+- `GET /api/auth/username/check/?username=` — `{ username, available, reason }`; requires a Bearer token
+- `POST /api/auth/me/picture/` — multipart field `photo` (JPEG, PNG or WebP, 5 MB max); re-encoded to a 512 px JPEG and stored under `media/profile_pictures/`
+- `DELETE /api/auth/me/picture/` — removes the profile photo and its file
 
 Access tokens last 60 minutes and refresh tokens last 30 days with rotation and blacklisting.
 

@@ -9,7 +9,7 @@ export class SessionExpiredError extends Error {
   }
 }
 
-type Method = 'GET' | 'POST' | 'PATCH';
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 type RequestOptions = {
   method?: Method;
@@ -20,11 +20,20 @@ type RequestOptions = {
 let inFlightRefresh: Promise<string> | null = null;
 
 async function send(path: string, method: Method, body: unknown, token: string | null) {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const headers: Record<string, string> = {};
   if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  let payload: BodyInit | undefined;
+  if (body instanceof FormData) {
+    payload = body;
+  } else if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    payload = JSON.stringify(body);
+  }
+
   return fetchWithTimeout(
     `${API_BASE_URL}${path}`,
-    { method, headers, body: body === undefined ? undefined : JSON.stringify(body) },
+    { method, headers, body: payload },
     async (response) => response,
   );
 }

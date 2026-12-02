@@ -1,19 +1,30 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+  Alert, Animated, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import {
+  Accessibility, Bell, BookOpen, Camera, ChevronRight, CircleHelp, Hand, MessageSquare,
+  Phone, PhoneIncoming, PhoneMissed, PlayCircle, Search, Settings, ShieldCheck, Video,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useAuth } from './AuthContext';
+import Avatar from './Avatar';
+import { ProfileIdentityForm, ProfilePhotoEditor } from './ProfileEditor';
+import { TourLayer, type TourResult, type TourTarget } from './TourOverlay';
 import { C, SHADOW } from './theme';
-import { CommMode, Person, PreferredLanguage, Tab, UserPatch } from './types';
+import { CommMode, Person, PreferredLanguage, Tab, User, UserPatch } from './types';
 import { useResponsive } from './utils';
 
+type ViewHandle = React.ComponentRef<typeof View>;
+
 const PEOPLE: Person[] = [
-  { id: '1', name: 'Amara Okoye', face: '👩🏽', color: '#E3F2FD', mode: 'Signs BSL', last: 'Thank you for teaching me!', time: '9:42', unread: 2, online: true, about: 'Learning BSL every day 🤟', phone: '+44 7700 000001' },
-  { id: '2', name: 'Tunde Ekwe', face: '👨🏾', color: '#E8F5E9', mode: 'Speaks', last: 'Can we call later?', time: 'Yesterday', online: false, about: 'Available', phone: '+44 7700 000002' },
-  { id: '3', name: 'Grace Mbah', face: '👩🏿', color: '#FFF3E0', mode: 'Types', last: 'See you tomorrow 👋', time: 'Mon', online: true, about: 'Busy', phone: '+44 7700 000003' },
-  { id: '4', name: 'BSL Support Group', face: '🤝', color: '#F3E5F5', mode: 'Group', last: 'James: Great session today!', time: 'Sun', unread: 5, online: false, about: 'BSL learners community', phone: '' },
-  { id: '5', name: 'Dr. Aisha Patel', face: '👩🏽‍⚕️', color: '#E0F7FA', mode: 'Interpreter', last: 'Your next session is Friday', time: 'Sat', online: false, about: 'Certified BSL Interpreter', phone: '+44 7700 000005' },
+  { id: '1', name: 'Amara Okoye', color: '#E3F2FD', mode: 'Signs BSL', last: 'Thank you for teaching me!', time: '9:42', unread: 2, online: true, about: 'Learning BSL every day 🤟', phone: '+44 7700 000001' },
+  { id: '2', name: 'Tunde Ekwe', color: '#E8F5E9', mode: 'Speaks', last: 'Can we call later?', time: 'Yesterday', online: false, about: 'Available', phone: '+44 7700 000002' },
+  { id: '3', name: 'Grace Mbah', color: '#FFF3E0', mode: 'Types', last: 'See you tomorrow 👋', time: 'Mon', online: true, about: 'Busy', phone: '+44 7700 000003' },
+  { id: '4', name: 'BSL Support Group', color: '#F3E5F5', mode: 'Group', last: 'James: Great session today!', time: 'Sun', unread: 5, online: false, about: 'BSL learners community', phone: '' },
+  { id: '5', name: 'Dr. Aisha Patel', color: '#E0F7FA', mode: 'Interpreter', last: 'Your next session is Friday', time: 'Sat', online: false, about: 'Certified BSL Interpreter', phone: '+44 7700 000005' },
 ];
 
 const COMM_OPTIONS: { id: CommMode; label: string }[] = [
@@ -31,6 +42,12 @@ const CAPTION_MIN = 12;
 const CAPTION_MAX = 32;
 const CAPTION_STEP = 2;
 
+const TABS: { id: Tab; label: string; Icon: LucideIcon }[] = [
+  { id: 'chats', label: 'Chats', Icon: MessageSquare },
+  { id: 'calls', label: 'Calls', Icon: Phone },
+  { id: 'profile', label: 'Accessibility & Profile', Icon: Accessibility },
+];
+
 type Props = {
   onChat: (p: Person) => void;
   onCall: (audio: boolean) => void;
@@ -41,74 +58,161 @@ type Props = {
 };
 
 export default function Dashboard(props: Props) {
+  const { state, saveProfile } = useAuth();
   const [tab, setTab] = useState<Tab>('chats');
-  const { horizontalPadding } = useResponsive();
+  const [tourOpen, setTourOpen] = useState(false);
+  const [spot, setSpot] = useState<TourTarget | null>(null);
+  const rootRef = useRef<ViewHandle>(null);
+  const tabRefs = useRef<Partial<Record<Tab, ViewHandle | null>>>({});
+  const insets = useSafeAreaInsets();
+  const { maxContentWidth } = useResponsive();
+  const user = state.status === 'signedIn' ? state.user : null;
+  const tourStatus = user?.tour_status;
+
+  useEffect(() => {
+    if (tourStatus === 'pending') setTourOpen(true);
+  }, [tourStatus]);
+
+  useEffect(() => {
+    if (!tourOpen) return;
+    const node = tabRefs.current[tab];
+    const root = rootRef.current;
+    if (!node || !root) return;
+    node.measureLayout(
+      root,
+      (x, y, width, height) => setSpot({ x, y, width, height }),
+      () => setSpot(null),
+    );
+  }, [tourOpen, tab]);
+
+  if (!user) return null;
+
+  const finishTour = (result: TourResult) => {
+    setTourOpen(false);
+    saveProfile({ tour_status: result }).catch(() => {
+      Alert.alert('Could not save', 'Your tour progress was not saved. You can replay the tour from Accessibility & Profile.');
+    });
+  };
 
   return (
-    <View style={[s.root, { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: horizontalPadding > 18 ? horizontalPadding : 0 }]}>
+    <View ref={rootRef} style={s.root}>
       <StatusBar style="light" />
-      <TopBar onSettings={props.onSettings} />
-      <TabBar tab={tab} onSelect={setTab} />
-      <View style={{ flex: 1 }}>
-        {tab === 'chats' && <ChatsTab onChat={props.onChat} />}
-        {tab === 'calls' && <CallsTab onCall={props.onCall} onCamera={props.onCamera} />}
-        {tab === 'profile' && (
-          <ProfileTab onText={props.onText} onLesson={props.onLesson} onSettings={props.onSettings} />
-        )}
+      <TopBar topInset={insets.top} user={user} onProfile={() => setTab('profile')} onSettings={props.onSettings} />
+      <View style={[s.body, { maxWidth: maxContentWidth }]}>
+        <View style={s.content}>
+          <FadeIn key={tab}>
+            {tab === 'chats' && <ChatsTab onChat={props.onChat} />}
+            {tab === 'calls' && <CallsTab onCall={props.onCall} onCamera={props.onCamera} />}
+            {tab === 'profile' && (
+              <ProfileTab
+                onText={props.onText}
+                onLesson={props.onLesson}
+                onSettings={props.onSettings}
+                onReplayTour={() => setTourOpen(true)}
+              />
+            )}
+          </FadeIn>
+          {tab !== 'profile' && (
+            <Pressable
+              style={({ pressed }) => [s.fab, pressed && { opacity: 0.85 }]}
+              onPress={() => props.onChat(PEOPLE[0])}
+              accessibilityRole="button"
+              accessibilityLabel={tab === 'chats' ? 'New chat' : 'New call'}
+            >
+              {tab === 'chats'
+                ? <MessageSquare size={24} color={C.white} strokeWidth={2} />
+                : <Phone size={24} color={C.white} strokeWidth={2} />}
+            </Pressable>
+          )}
+        </View>
       </View>
-      {tab !== 'profile' && (
-        <Pressable
-          style={s.fab}
-          onPress={() => props.onChat(PEOPLE[0])}
-          accessibilityRole="button"
-          accessibilityLabel={tab === 'chats' ? 'New chat' : 'New call'}
-        >
-          <Text style={s.fabIcon}>{tab === 'chats' ? '💬' : '📞'}</Text>
-        </Pressable>
+      <BottomTabs tab={tab} onSelect={setTab} bottomInset={insets.bottom} tabRefs={tabRefs} />
+      {tourOpen && (
+        <TourLayer
+          appName="TokSign"
+          target={spot}
+          onClose={finishTour}
+          onStepChange={setTab}
+        />
       )}
     </View>
   );
 }
 
-function TopBar({ onSettings }: { onSettings: () => void }) {
+function FadeIn({ children }: { children: React.ReactNode }) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+  }, [opacity]);
+  return <Animated.View style={[s.content, { opacity }]}>{children}</Animated.View>;
+}
+
+function TopBar({
+  topInset, user, onProfile, onSettings,
+}: {
+  topInset: number;
+  user: User;
+  onProfile: () => void;
+  onSettings: () => void;
+}) {
+  const displayName = user.display_name || user.full_name || user.email;
   return (
-    <View style={s.topBar}>
-      <Text style={s.topBarTitle}>
+    <View style={[s.topBar, { paddingTop: topInset + 8 }]}>
+      <Text style={s.topBarTitle} accessibilityRole="header">
         tok<Text style={s.topBarAccent}>Sign</Text>
       </Text>
       <View style={s.topBarActions}>
+        <Pressable
+          style={s.topBarBtn}
+          onPress={onProfile}
+          accessibilityRole="button"
+          accessibilityLabel={`Open your profile, ${displayName}`}
+        >
+          <Avatar name={displayName} uri={user.profile_picture_url} size={32} />
+        </Pressable>
         <Pressable style={s.topBarBtn} accessibilityRole="button" accessibilityLabel="Search">
-          <Text style={s.topBarBtnIcon}>🔍</Text>
+          <Search size={22} color={C.white} strokeWidth={2} />
         </Pressable>
         <Pressable style={s.topBarBtn} onPress={onSettings} accessibilityRole="button" accessibilityLabel="Settings">
-          <Text style={s.topBarBtnIcon}>⋮</Text>
+          <Settings size={22} color={C.white} strokeWidth={2} />
         </Pressable>
       </View>
     </View>
   );
 }
 
-function TabBar({ tab, onSelect }: { tab: Tab; onSelect: (t: Tab) => void }) {
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'chats', label: 'Chats' },
-    { id: 'calls', label: 'Calls' },
-    { id: 'profile', label: 'Profile & Accessibility' },
-  ];
+function BottomTabs({
+  tab, onSelect, bottomInset, tabRefs,
+}: {
+  tab: Tab;
+  onSelect: (t: Tab) => void;
+  bottomInset: number;
+  tabRefs: React.RefObject<Partial<Record<Tab, ViewHandle | null>>>;
+}) {
   return (
-    <View style={s.tabBar}>
-      {tabs.map((t) => (
-        <Pressable
-          key={t.id}
-          onPress={() => onSelect(t.id)}
-          accessibilityRole="tab"
-          accessibilityLabel={t.label}
-          accessibilityState={{ selected: tab === t.id }}
-          style={s.tabItem}
-        >
-          <Text style={[s.tabLabel, tab === t.id && s.tabLabelActive]} numberOfLines={1}>{t.label}</Text>
-          {tab === t.id && <View style={s.tabUnderline} />}
-        </Pressable>
-      ))}
+    <View style={[s.bottomBar, { paddingBottom: Math.max(bottomInset, 8) }]}>
+      {TABS.map(({ id, label, Icon }) => {
+        const active = tab === id;
+        const color = active ? C.primary : C.muted;
+        return (
+          <Pressable
+            key={id}
+            ref={(node) => { tabRefs.current[id] = node; }}
+            onPress={() => onSelect(id)}
+            accessibilityRole="tab"
+            accessibilityLabel={label}
+            accessibilityState={{ selected: active }}
+            style={({ pressed }) => [s.bottomItem, pressed && { opacity: 0.8 }]}
+          >
+            <View style={[s.bottomIconPill, active && s.bottomIconPillActive]}>
+              <Icon size={22} color={color} strokeWidth={active ? 2.2 : 1.9} />
+            </View>
+            <Text style={[s.bottomLabel, { color }, active && s.bottomLabelActive]} numberOfLines={2}>
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -120,10 +224,10 @@ function ChatsTab({ onChat }: { onChat: (p: Person) => void }) {
   );
 
   return (
-    <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={s.listPadding}>
       <View style={s.searchWrap}>
         <View style={s.searchBox}>
-          <Text style={s.searchIcon}>🔍</Text>
+          <Search size={18} color={C.muted} />
           <TextInput
             value={search}
             onChangeText={setSearch}
@@ -155,14 +259,12 @@ function ChatRow({ person, onPress, showDivider }: { person: Person; onPress: ()
         style={({ pressed }) => [s.chatRow, pressed && { backgroundColor: C.primaryLight }]}
       >
         <View style={s.chatRowAvatarWrap}>
-          <View style={[s.chatRowAvatar, { backgroundColor: person.color }]}>
-            <Text style={{ fontSize: 24 }}>{person.face}</Text>
-          </View>
+          <Avatar name={person.name} size={52} color={person.color} />
           {person.online && <View style={s.chatOnlineDot} />}
         </View>
         <View style={s.chatRowBody}>
           <View style={s.chatRowTop}>
-            <Text style={s.chatRowName}>{person.name}</Text>
+            <Text style={s.chatRowName} numberOfLines={1}>{person.name}</Text>
             <Text style={[s.chatRowTime, person.unread ? { color: C.primary } : {}]}>{person.time}</Text>
           </View>
           <View style={s.chatRowBottom}>
@@ -184,45 +286,48 @@ function ChatRow({ person, onPress, showDivider }: { person: Person; onPress: ()
 
 function CallsTab({ onCall, onCamera }: { onCall: (audio: boolean) => void; onCamera: () => void }) {
   const recentCalls = [
-    { name: 'Amara Okoye', face: '👩🏽', color: '#E3F2FD', type: 'video', time: 'Today, 9:42', missed: false },
-    { name: 'Tunde Ekwe', face: '👨🏾', color: '#E8F5E9', type: 'audio', time: 'Yesterday', missed: true },
-    { name: 'Grace Mbah', face: '👩🏿', color: '#FFF3E0', type: 'video', time: 'Mon', missed: false },
+    { name: 'Amara Okoye', color: '#E3F2FD', type: 'video', time: 'Today, 9:42', missed: false },
+    { name: 'Tunde Ekwe', color: '#E8F5E9', type: 'audio', time: 'Yesterday', missed: true },
+    { name: 'Grace Mbah', color: '#FFF3E0', type: 'video', time: 'Mon', missed: false },
   ];
   return (
-    <ScrollView contentContainerStyle={s.tabContent}>
-      <Text style={s.tabHeading}>Calls</Text>
+    <ScrollView contentContainerStyle={[s.tabContent, s.listPadding]}>
+      <Text style={s.tabHeading} accessibilityRole="header">Calls</Text>
       <View style={s.callBtnsRow}>
         <Pressable onPress={() => onCall(false)} accessibilityRole="button" accessibilityLabel="Start video call" style={s.callTypeBtn}>
           <View style={[s.callTypeBtnIcon, { backgroundColor: C.primaryLight }]}>
-            <Text style={{ fontSize: 26 }}>📹</Text>
+            <Video size={26} color={C.primary} strokeWidth={1.9} />
           </View>
-          <Text style={s.callTypeBtnLabel}>Video Call</Text>
+          <Text style={s.callTypeBtnLabel}>Video call</Text>
         </Pressable>
         <Pressable onPress={() => onCall(true)} accessibilityRole="button" accessibilityLabel="Start audio call" style={s.callTypeBtn}>
-          <View style={[s.callTypeBtnIcon, { backgroundColor: '#E8F5E9' }]}>
-            <Text style={{ fontSize: 26 }}>📞</Text>
+          <View style={[s.callTypeBtnIcon, { backgroundColor: C.primaryLight }]}>
+            <Phone size={26} color={C.primary} strokeWidth={1.9} />
           </View>
-          <Text style={s.callTypeBtnLabel}>Audio Call</Text>
+          <Text style={s.callTypeBtnLabel}>Audio call</Text>
         </Pressable>
         <Pressable onPress={onCamera} accessibilityRole="button" accessibilityLabel="Open sign camera" style={s.callTypeBtn}>
-          <View style={[s.callTypeBtnIcon, { backgroundColor: '#FFF3E0' }]}>
-            <Text style={{ fontSize: 26 }}>🤟</Text>
+          <View style={[s.callTypeBtnIcon, { backgroundColor: C.primaryLight }]}>
+            <Camera size={26} color={C.primary} strokeWidth={1.9} />
           </View>
-          <Text style={s.callTypeBtnLabel}>Sign Camera</Text>
+          <Text style={s.callTypeBtnLabel}>Sign camera</Text>
         </Pressable>
       </View>
 
-      <Text style={[s.sectionTitle, { marginTop: 20, marginBottom: 12 }]}>Recent Calls</Text>
-      {recentCalls.map((c, i) => (
-        <View key={i} style={s.callRow}>
-          <View style={[s.callRowAvatar, { backgroundColor: c.color }]}>
-            <Text style={{ fontSize: 22 }}>{c.face}</Text>
-          </View>
+      <Text style={[s.sectionTitle, { marginTop: 20, marginBottom: 12, paddingHorizontal: 0 }]}>Recent calls</Text>
+      {recentCalls.map((c) => (
+        <View key={c.name + c.time} style={s.callRow}>
+          <Avatar name={c.name} size={48} color={c.color} />
           <View style={{ flex: 1 }}>
             <Text style={s.callRowName}>{c.name}</Text>
-            <Text style={[s.callRowMeta, c.missed && { color: C.red }]}>
-              {c.missed ? '↙ Missed · ' : c.type === 'video' ? '📹 ' : '📞 '}{c.time}
-            </Text>
+            <View style={s.callRowMetaRow}>
+              {c.missed
+                ? <PhoneMissed size={14} color={C.red} />
+                : <PhoneIncoming size={14} color={C.muted} />}
+              <Text style={[s.callRowMeta, c.missed && { color: C.red }]}>
+                {c.missed ? 'Missed' : c.type === 'video' ? 'Video' : 'Audio'} · {c.time}
+              </Text>
+            </View>
           </View>
           <Pressable
             onPress={() => onCall(c.type === 'audio')}
@@ -230,7 +335,9 @@ function CallsTab({ onCall, onCamera }: { onCall: (audio: boolean) => void; onCa
             accessibilityLabel={`Call ${c.name}`}
             style={s.callRowBtn}
           >
-            <Text style={{ fontSize: 20 }}>{c.type === 'video' ? '📹' : '📞'}</Text>
+            {c.type === 'video'
+              ? <Video size={22} color={C.primary} strokeWidth={1.9} />
+              : <Phone size={22} color={C.primary} strokeWidth={1.9} />}
           </Pressable>
         </View>
       ))}
@@ -238,7 +345,14 @@ function CallsTab({ onCall, onCamera }: { onCall: (audio: boolean) => void; onCa
   );
 }
 
-function ProfileTab({ onText, onLesson, onSettings }: { onText: () => void; onLesson: () => void; onSettings: () => void }) {
+function ProfileTab({
+  onText, onLesson, onSettings, onReplayTour,
+}: {
+  onText: () => void;
+  onLesson: () => void;
+  onSettings: () => void;
+  onReplayTour: () => void;
+}) {
   const { state, saveProfile, signOut } = useAuth();
   if (state.status !== 'signedIn') return null;
   const { user } = state;
@@ -260,17 +374,24 @@ function ProfileTab({ onText, onLesson, onSettings }: { onText: () => void; onLe
   };
 
   const commLabel = COMM_OPTIONS.find((o) => o.id === user.comm_mode)?.label ?? 'Not set';
+  const displayName = user.display_name || user.full_name || user.email;
 
   return (
-    <ScrollView contentContainerStyle={s.tabContent}>
+    <ScrollView
+      contentContainerStyle={[s.tabContent, s.listPadding]}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
       <View style={s.profileHero}>
-        <View style={s.profileAvatar}>
-          <Text style={{ fontSize: 44 }}>🙂</Text>
-        </View>
-        <Text style={s.profileName}>{user.full_name || user.email}</Text>
+        <ProfilePhotoEditor user={user} />
+        <Text style={s.profileName} accessibilityRole="header">{displayName}</Text>
+        {user.username ? <Text style={s.profileHandle}>@{user.username}</Text> : null}
         <Text style={s.profileAbout}>{user.phone_number || user.email}</Text>
         <Text style={s.profileAbout}>Communicates via: {commLabel}</Text>
       </View>
+
+      <Text style={s.groupTitle}>Edit profile</Text>
+      <ProfileIdentityForm user={user} />
 
       <Text style={s.groupTitle}>Communication</Text>
       <Text style={s.fieldLabel}>I communicate as</Text>
@@ -363,38 +484,15 @@ function ProfileTab({ onText, onLesson, onSettings }: { onText: () => void; onLe
       </View>
 
       <Text style={s.groupTitle}>Learn</Text>
-      <Pressable onPress={onText} accessibilityRole="button" accessibilityLabel="Text to Sign" style={s.meRow}>
-        <View style={s.meRowIcon}><Text style={{ fontSize: 20 }}>🤟</Text></View>
-        <View style={{ flex: 1 }}>
-          <Text style={s.meRowLabel}>Text to Sign</Text>
-          <Text style={s.meRowSub}>Type a phrase and see signs word by word</Text>
-        </View>
-        <Text style={{ color: C.faint, fontSize: 18 }}>›</Text>
-      </Pressable>
-      <Pressable onPress={onLesson} accessibilityRole="button" accessibilityLabel="Learn BSL lessons" style={s.meRow}>
-        <View style={s.meRowIcon}><Text style={{ fontSize: 20 }}>📖</Text></View>
-        <View style={{ flex: 1 }}>
-          <Text style={s.meRowLabel}>Learn BSL</Text>
-          <Text style={s.meRowSub}>8 units from greetings to full conversations</Text>
-        </View>
-        <Text style={{ color: C.faint, fontSize: 18 }}>›</Text>
-      </Pressable>
+      <MeRow icon={Hand} label="Text to Sign" sub="Type a phrase and see signs word by word" onPress={onText} />
+      <MeRow icon={BookOpen} label="Learn BSL" sub="8 units from greetings to full conversations" onPress={onLesson} />
 
-      <Text style={s.groupTitle}>Account</Text>
-      {[
-        { icon: '🔒', label: 'Privacy & Security', sub: 'Consent, data, permissions' },
-        { icon: '🔔', label: 'Notifications', sub: 'Alerts, sounds, vibration' },
-        { icon: '❓', label: 'Help', sub: 'FAQ, contact us, report' },
-      ].map((item) => (
-        <Pressable key={item.label} onPress={onSettings} accessibilityRole="button" accessibilityLabel={item.label} style={s.meRow}>
-          <View style={s.meRowIcon}><Text style={{ fontSize: 20 }}>{item.icon}</Text></View>
-          <View style={{ flex: 1 }}>
-            <Text style={s.meRowLabel}>{item.label}</Text>
-            <Text style={s.meRowSub}>{item.sub}</Text>
-          </View>
-          <Text style={{ color: C.faint, fontSize: 18 }}>›</Text>
-        </Pressable>
-      ))}
+      <Text style={s.groupTitle}>Help and account</Text>
+      <MeRow icon={PlayCircle} label="Replay app tour" sub="Walk through the six main features" onPress={onReplayTour} />
+      <MeRow icon={ShieldCheck} label="Privacy & Security" sub="Consent, data, permissions" onPress={onSettings} />
+      <MeRow icon={Bell} label="Notifications" sub="Alerts, sounds, vibration" onPress={onSettings} />
+      <MeRow icon={CircleHelp} label="Help" sub="FAQ, contact us, report" onPress={onSettings} />
+
       <Pressable
         onPress={confirmSignOut}
         accessibilityRole="button"
@@ -407,47 +505,64 @@ function ProfileTab({ onText, onLesson, onSettings }: { onText: () => void; onLe
   );
 }
 
+function MeRow({
+  icon: Icon, label, sub, onPress,
+}: { icon: LucideIcon; label: string; sub: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [s.meRow, pressed && { backgroundColor: C.bgGrey }]}>
+      <View style={s.meRowIcon}>
+        <Icon size={20} color={C.primary} strokeWidth={1.9} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={s.meRowLabel}>{label}</Text>
+        <Text style={s.meRowSub}>{sub}</Text>
+      </View>
+      <ChevronRight size={20} color={C.faint} />
+    </Pressable>
+  );
+}
+
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.bg },
   topBar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: C.primary,
-    paddingBottom: 10, paddingHorizontal: 18,
+    backgroundColor: C.primary, paddingBottom: 10, paddingHorizontal: 18,
   },
   topBarTitle: { fontSize: 24, fontWeight: '800', color: '#FFF', letterSpacing: -0.5 },
   topBarAccent: { color: '#A8D8FF' },
   topBarActions: { flexDirection: 'row', gap: 4 },
-  topBarBtn: { padding: 8, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  topBarBtnIcon: { fontSize: 20, color: '#FFF' },
-  tabBar: {
-    flexDirection: 'row', backgroundColor: C.primary,
-    paddingHorizontal: 4, paddingBottom: 0,
+  topBarBtn: { padding: 10, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  body: { flex: 1, width: '100%', alignSelf: 'center' },
+  content: { flex: 1 },
+  bottomBar: {
+    flexDirection: 'row', backgroundColor: C.white,
+    borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8, paddingHorizontal: 8,
   },
-  tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 48, paddingVertical: 10 },
-  tabLabel: { fontSize: 13, fontWeight: '600', color: '#FFFFFFAA', letterSpacing: 0.3 },
-  tabLabelActive: { color: '#FFF', fontWeight: '700' },
-  tabUnderline: { height: 3, width: '60%', backgroundColor: '#FFF', borderRadius: 2, marginTop: 6 },
+  bottomItem: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', gap: 4, minHeight: 56 },
+  bottomIconPill: { paddingHorizontal: 18, paddingVertical: 4, borderRadius: 999 },
+  bottomIconPillActive: { backgroundColor: C.primaryLight },
+  bottomLabel: { fontSize: 12, fontWeight: '600', textAlign: 'center', letterSpacing: 0.2 },
+  bottomLabelActive: { fontWeight: '700' },
   searchWrap: { paddingHorizontal: 12, paddingVertical: 8, backgroundColor: C.bg },
   searchBox: {
     flexDirection: 'row', alignItems: 'center', gap: 8,
     backgroundColor: C.bgGrey, borderRadius: 24,
-    paddingHorizontal: 14, height: 42,
+    paddingHorizontal: 14, minHeight: 44,
   },
-  searchIcon: { fontSize: 16 },
-  searchInput: { flex: 1, fontSize: 14, color: C.ink },
+  searchInput: { flex: 1, fontSize: 15, color: C.ink, paddingVertical: 8 },
   sectionHeader: { paddingHorizontal: 16, paddingVertical: 8, backgroundColor: C.bgGrey },
   sectionTitle: { fontSize: 13, fontWeight: '700', color: C.muted, letterSpacing: 0.5, paddingHorizontal: 16 },
+  listPadding: { paddingBottom: 96 },
   chatRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: C.bg },
   chatRowAvatarWrap: { position: 'relative', marginRight: 14 },
-  chatRowAvatar: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   chatOnlineDot: {
     position: 'absolute', right: 1, bottom: 1,
     width: 13, height: 13, borderRadius: 7,
     backgroundColor: C.online, borderWidth: 2, borderColor: C.white,
   },
   chatRowBody: { flex: 1 },
-  chatRowTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
-  chatRowName: { fontSize: 16, fontWeight: '600', color: C.ink },
+  chatRowTop: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4, gap: 8 },
+  chatRowName: { flex: 1, fontSize: 16, fontWeight: '600', color: C.ink },
   chatRowTime: { fontSize: 12, color: C.muted },
   chatRowBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   chatRowLast: { flex: 1, fontSize: 13.5, color: C.muted, marginRight: 8 },
@@ -459,40 +574,35 @@ const s = StyleSheet.create({
   unreadText: { color: '#FFF', fontSize: 11, fontWeight: '800' },
   chatDivider: { height: 1, backgroundColor: C.line, marginLeft: 82 },
   fab: {
-    position: 'absolute', right: 18,
-    bottom: Platform.OS === 'ios' ? 30 : 20,
-    width: 58, height: 58, borderRadius: 29,
+    position: 'absolute', right: 16, bottom: 16,
+    width: 56, height: 56, borderRadius: 28,
     backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center',
     ...SHADOW.blue,
   },
-  fabIcon: { fontSize: 26 },
-  tabContent: { paddingHorizontal: 16, paddingTop: 20, paddingBottom: 40 },
-  tabHeading: { fontSize: 26, fontWeight: '800', color: C.ink, letterSpacing: -0.5, marginBottom: 4 },
+  tabContent: { paddingHorizontal: 16, paddingTop: 20 },
+  tabHeading: { fontSize: 26, fontWeight: '800', color: C.ink, letterSpacing: -0.5, marginBottom: 16 },
   callBtnsRow: { flexDirection: 'row', gap: 12, marginBottom: 8 },
   callTypeBtn: { flex: 1, alignItems: 'center', gap: 8 },
   callTypeBtnIcon: {
     width: 64, height: 64, borderRadius: 20,
     alignItems: 'center', justifyContent: 'center', ...SHADOW.sm,
   },
-  callTypeBtnLabel: { fontSize: 12, fontWeight: '600', color: C.inkMid },
+  callTypeBtnLabel: { fontSize: 12, fontWeight: '600', color: C.inkMid, textAlign: 'center' },
   callRow: {
     flexDirection: 'row', alignItems: 'center', gap: 14,
     paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.line,
   },
-  callRowAvatar: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   callRowName: { fontSize: 15, fontWeight: '600', color: C.ink },
-  callRowMeta: { fontSize: 12.5, color: C.muted, marginTop: 2 },
+  callRowMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  callRowMeta: { fontSize: 12.5, color: C.muted },
   callRowBtn: { padding: 8, minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
-  profileHero: { alignItems: 'center', paddingVertical: 20 },
-  profileAvatar: {
-    width: 90, height: 90, borderRadius: 45, backgroundColor: C.primaryLight,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 12, ...SHADOW.sm,
-  },
-  profileName: { fontSize: 22, fontWeight: '800', color: C.ink, textAlign: 'center' },
+  profileHero: { alignItems: 'center', paddingVertical: 12 },
+  profileName: { fontSize: 22, fontWeight: '800', color: C.ink, textAlign: 'center', marginTop: 8 },
+  profileHandle: { fontSize: 15, fontWeight: '600', color: C.primary, marginTop: 2 },
   profileAbout: { fontSize: 14, color: C.muted, marginTop: 4, textAlign: 'center' },
   groupTitle: {
     fontSize: 13, fontWeight: '800', color: C.primary, letterSpacing: 0.6,
-    textTransform: 'uppercase', marginTop: 22, marginBottom: 8,
+    textTransform: 'uppercase', marginTop: 24, marginBottom: 8,
   },
   fieldLabel: { fontSize: 13, fontWeight: '600', color: C.inkMid, marginTop: 8, marginBottom: 8 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -517,8 +627,8 @@ const s = StyleSheet.create({
   },
   stepText: { fontSize: 16, fontWeight: '800', color: C.primary },
   meRow: {
-    flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56,
-    paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.line,
+    flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60,
+    paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line,
   },
   meRowIcon: {
     width: 42, height: 42, borderRadius: 13,

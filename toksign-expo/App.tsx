@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, SafeAreaView, StyleSheet } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
+import { SafeAreaProvider, SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from './src/AuthContext';
 import { fetchCurrentUser } from './src/authApi';
@@ -12,6 +13,7 @@ import WelcomeScreen from './src/WelcomeScreen';
 import PhoneScreen from './src/PhoneScreen';
 import OtpScreen from './src/OtpScreen';
 import ProfileSetupScreen from './src/ProfileSetupScreen';
+import CompleteProfileScreen from './src/CompleteProfileScreen';
 import Dashboard, { PEOPLE } from './src/Dashboard';
 import ChatScreen from './src/ChatScreen';
 import CallScreen from './src/CallScreen';
@@ -22,12 +24,15 @@ import {
   SettingsScreen,
 } from './src/Screens';
 import { Person, Screen, TokenPair, User } from './src/types';
+import { C } from './src/theme';
 
 export default function App() {
   return (
-    <AuthProvider>
-      <Root />
-    </AuthProvider>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <Root />
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }
 
@@ -40,18 +45,27 @@ function Root() {
   const [audioCall, setAudioCall] = useState(false);
   const [pendingPhone, setPendingPhone] = useState('');
   const [setupSession, setSetupSession] = useState<AuthSession | null>(null);
+  const [profileStep, setProfileStep] = useState(false);
 
   const go = (s: Screen) => setMainScreen(s);
   const openChat = (p: Person) => { setActivePerson(p); go('chat'); };
   const openCall = (audio: boolean) => { setAudioCall(audio); go(audio ? 'audio' : 'video'); };
 
   useEffect(() => {
-    if (state.status === 'signedOut') setAuthScreen('welcome');
+    if (state.status === 'signedOut') {
+      setAuthScreen('welcome');
+      setProfileStep(false);
+    }
   }, [state.status]);
 
   const handleSignedIn = async (tokens: TokenPair, user: User) => {
     await auth.signIn(tokens, user);
     setMainScreen('dashboard');
+  };
+
+  const handleRegistered = async (tokens: TokenPair, user: User) => {
+    setProfileStep(true);
+    await handleSignedIn(tokens, user);
   };
 
   // New OTP users finish profile setup before they are signed in to the app.
@@ -71,12 +85,12 @@ function Root() {
     if (!setupSession) return;
     const tokens = { access: setupSession.accessToken, refresh: setupSession.refreshToken };
     setSetupSession(null);
-    await handleSignedIn(tokens, await fetchCurrentUser());
+    await handleRegistered(tokens, await fetchCurrentUser());
   };
 
   if (state.status === 'loading') {
     return (
-      <SafeAreaView style={[s.root, s.center]}>
+      <SafeAreaView style={[s.root, s.center]} edges={['top', 'left', 'right']}>
         <ActivityIndicator color="#0A7CFF" size="large" />
       </SafeAreaView>
     );
@@ -84,7 +98,7 @@ function Root() {
 
   if (state.status === 'signedOut') {
     return (
-      <SafeAreaView style={s.root}>
+      <SafeAreaView style={[s.root, s.authRoot]} edges={['top', 'left', 'right']}>
         {authScreen === 'welcome' && (
           <WelcomeScreen onGetStarted={() => setAuthScreen('register')} onLogin={() => setAuthScreen('login')} />
         )}
@@ -99,7 +113,7 @@ function Root() {
         {authScreen === 'register' && (
           <RegisterScreen
             onBack={() => setAuthScreen('welcome')}
-            onSignedIn={handleSignedIn}
+            onSignedIn={handleRegistered}
             onLogin={() => setAuthScreen('login')}
             onPhoneLogin={() => setAuthScreen('phone')}
           />
@@ -128,6 +142,14 @@ function Root() {
     );
   }
 
+  if (profileStep) {
+    return (
+      <SafeAreaView style={[s.root, s.authRoot]} edges={['top', 'left', 'right']}>
+        <CompleteProfileScreen user={state.user} onDone={() => setProfileStep(false)} />
+      </SafeAreaView>
+    );
+  }
+
   if (!state.user.onboarding_completed) {
     return (
       <SafeAreaView style={s.root}>
@@ -136,8 +158,10 @@ function Root() {
     );
   }
 
+  const mainEdges: Edge[] = mainScreen === 'dashboard' ? ['left', 'right'] : ['top', 'left', 'right', 'bottom'];
+
   return (
-    <SafeAreaView style={s.root}>
+    <SafeAreaView style={s.root} edges={mainEdges}>
       {mainScreen === 'dashboard' && (
         <Dashboard
           onChat={openChat}
@@ -187,5 +211,6 @@ function Root() {
 
 const s = StyleSheet.create({
   root: { flex: 1 },
+  authRoot: { backgroundColor: C.primary },
   center: { alignItems: 'center', justifyContent: 'center' },
 });

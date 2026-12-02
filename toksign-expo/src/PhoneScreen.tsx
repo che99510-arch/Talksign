@@ -1,3 +1,4 @@
+import { Check, Hand } from 'lucide-react-native';
 /**
  * Screen 1 — Phone number entry.
  * Country code picker + local number field → "Send code".
@@ -100,7 +101,7 @@ export default function PhoneScreen({ onBack, onCodeSent }: Props) {
         </Pressable>
         <View style={s.logoRow}>
           <View style={s.logoMini}>
-            <Text style={{ fontSize: 22 }}>✋</Text>
+            <Hand size={22} color="#FFFFFF" strokeWidth={2} />
           </View>
           <Text style={s.logoText}>
             tok<Text style={s.logoAccent}>Sign</Text>
@@ -194,7 +195,7 @@ export default function PhoneScreen({ onBack, onCodeSent }: Props) {
                   <Text style={s.countryName}>{item.name}</Text>
                   <Text style={s.countryDial}>{item.dial}</Text>
                   {item.dial === country.dial && item.name === country.name && (
-                    <Text style={s.check}>✓</Text>
+                    <Check size={18} color={C.primary} strokeWidth={2.4} />
                   )}
                 </Pressable>
               )}
@@ -277,5 +278,4 @@ const s = StyleSheet.create({
   countryFlag: { fontSize: 22, marginRight: 12 },
   countryName: { flex: 1, fontSize: 15, color: C.ink },
   countryDial: { fontSize: 14, color: C.muted, marginRight: 8 },
-  check: { color: C.primary, fontWeight: '700', fontSize: 16 },
 });

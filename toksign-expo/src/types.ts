@@ -20,7 +20,6 @@ export type Tab = 'chats' | 'calls' | 'profile';
 export type Person = {
   id: string;
   name: string;
-  face: string;
   color: string;
   mode: string;
   last: string;
@@ -54,26 +53,41 @@ export type AccessibilitySettings = {
   aac_quick_phrases: string[];
 };
 
+export type TourStatus = 'pending' | 'completed' | 'skipped';
+
 export type User = {
   id: number;
   email: string;
   phone_number: string | null;
   full_name: string;
+  display_name: string;
+  username: string | null;
   photo_url: string;
+  profile_picture_url: string | null;
   comm_mode: CommMode | null;
   preferred_language: PreferredLanguage;
   sign_system: SignSystem;
   accessibility_settings: AccessibilitySettings;
   onboarding_completed: boolean;
+  tour_status: TourStatus;
 };
 
 export type UserPatch = {
   full_name?: string;
+  display_name?: string;
+  username?: string | null;
   comm_mode?: CommMode;
   preferred_language?: PreferredLanguage;
   sign_system?: SignSystem;
   accessibility_settings?: Partial<AccessibilitySettings>;
   onboarding_completed?: boolean;
+  tour_status?: TourStatus;
+};
+
+export type PickedPhoto = {
+  uri: string;
+  mimeType?: string | null;
+  fileName?: string | null;
 };
 
 export type TokenPair = {
