@@ -14,7 +14,7 @@ import Avatar from './Avatar';
 import { ProfileIdentityForm, ProfilePhotoEditor } from './ProfileEditor';
 import TourOverlay, { type TourResult } from './TourOverlay';
 import { C, SHADOW } from './theme';
-import { CommMode, Person, PreferredLanguage, Tab, UserPatch } from './types';
+import { CommMode, Person, PreferredLanguage, Tab, User, UserPatch } from './types';
 import { useResponsive } from './utils';
 
 const PEOPLE: Person[] = [
@@ -80,7 +80,7 @@ export default function Dashboard(props: Props) {
   return (
     <View style={s.root}>
       <StatusBar style="light" />
-      <TopBar topInset={insets.top} onSettings={props.onSettings} />
+      <TopBar topInset={insets.top} user={user} onProfile={() => setTab('profile')} onSettings={props.onSettings} />
       <View style={[s.body, { maxWidth: maxContentWidth }]}>
         <View style={s.content}>
           {tab === 'chats' && <ChatsTab onChat={props.onChat} />}
@@ -118,13 +118,29 @@ export default function Dashboard(props: Props) {
   );
 }
 
-function TopBar({ topInset, onSettings }: { topInset: number; onSettings: () => void }) {
+function TopBar({
+  topInset, user, onProfile, onSettings,
+}: {
+  topInset: number;
+  user: User;
+  onProfile: () => void;
+  onSettings: () => void;
+}) {
+  const displayName = user.display_name || user.full_name || user.email;
   return (
     <View style={[s.topBar, { paddingTop: topInset + 8 }]}>
       <Text style={s.topBarTitle} accessibilityRole="header">
         tok<Text style={s.topBarAccent}>Sign</Text>
       </Text>
       <View style={s.topBarActions}>
+        <Pressable
+          style={s.topBarBtn}
+          onPress={onProfile}
+          accessibilityRole="button"
+          accessibilityLabel={`Open your profile, ${displayName}`}
+        >
+          <Avatar name={displayName} uri={user.profile_picture_url} size={32} />
+        </Pressable>
         <Pressable style={s.topBarBtn} accessibilityRole="button" accessibilityLabel="Search">
           <Search size={22} color={C.white} strokeWidth={2} />
         </Pressable>
