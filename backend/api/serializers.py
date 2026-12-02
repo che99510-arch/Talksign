@@ -1,9 +1,11 @@
+import re
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from .models import FeedbackReport, UserProfile
+from .models import FeedbackReport, TourStatus, UserProfile
 from .phone import normalize_phone
 
 
@@ -46,10 +48,32 @@ class AccessibilitySettingsSerializer(serializers.Serializer):
     )
 
 
+USERNAME_PATTERN = re.compile(r'^[a-z0-9_]{3,30}$')
+
+
+def normalize_username(value):
+    return (value or '').strip().lstrip('@').lower()
+
+
+def username_problem(username, exclude_pk=None):
+    if not USERNAME_PATTERN.match(username):
+        return 'Use 3 to 30 letters, numbers or underscores.'
+    taken = UserProfile.objects.filter(username=username)
+    if exclude_pk is not None:
+        taken = taken.exclude(pk=exclude_pk)
+    if taken.exists():
+        return 'That username is already taken.'
+    return None
+
+
 class UserSerializer(serializers.ModelSerializer):
     id = serializers.IntegerField(source='user.id', read_only=True)
     email = serializers.EmailField(source='user.email', read_only=True)
+    display_name = serializers.CharField(max_length=50, required=False, allow_blank=True)
+    username = serializers.CharField(max_length=31, required=False, allow_blank=True, allow_null=True)
+    profile_picture_url = serializers.SerializerMethodField()
     accessibility_settings = AccessibilitySettingsSerializer(required=False)
+    tour_status = serializers.ChoiceField(choices=TourStatus.choices, required=False)
 
     class Meta:
         model = UserProfile
@@ -58,14 +82,34 @@ class UserSerializer(serializers.ModelSerializer):
             'email',
             'phone_number',
             'full_name',
+            'display_name',
+            'username',
             'photo_url',
+            'profile_picture_url',
             'comm_mode',
             'preferred_language',
             'sign_system',
             'accessibility_settings',
             'onboarding_completed',
+            'tour_status',
         )
         read_only_fields = ('phone_number', 'photo_url')
+
+    def get_profile_picture_url(self, obj):
+        if not obj.profile_picture:
+            return None
+        request = self.context.get('request')
+        url = obj.profile_picture.url
+        return request.build_absolute_uri(url) if request else url
+
+    def validate_username(self, value):
+        username = normalize_username(value)
+        if not username:
+            return None
+        problem = username_problem(username, exclude_pk=self.instance.pk if self.instance else None)
+        if problem:
+            raise serializers.ValidationError(problem)
+        return username
 
     def update(self, instance, validated_data):
         settings_patch = validated_data.pop('accessibility_settings', None)

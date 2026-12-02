@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -10,6 +12,16 @@ def default_accessibility_settings():
         'auto_play_sign_clips': True,
         'aac_quick_phrases': [],
     }
+
+
+def profile_picture_upload_to(instance, filename):
+    return f'profile_pictures/{instance.user_id}/{uuid.uuid4().hex}.jpg'
+
+
+class TourStatus(models.TextChoices):
+    PENDING = 'pending', 'Pending'
+    COMPLETED = 'completed', 'Completed'
+    SKIPPED = 'skipped', 'Skipped'
 
 
 class OTPChallenge(models.Model):
@@ -67,6 +79,14 @@ class UserProfile(models.Model):
     )
     accessibility_settings = models.JSONField(default=default_accessibility_settings)
     onboarding_completed = models.BooleanField(default=False)
+    display_name = models.CharField(max_length=50, blank=True, default='')
+    username = models.CharField(max_length=30, unique=True, null=True, blank=True, default=None)
+    profile_picture = models.ImageField(upload_to=profile_picture_upload_to, null=True, blank=True)
+    tour_status = models.CharField(
+        max_length=16,
+        choices=TourStatus.choices,
+        default=TourStatus.PENDING,
+    )
 
 
 class FeedbackReport(models.Model):

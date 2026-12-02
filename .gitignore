@@ -52,3 +52,6 @@ android/key.properties
 android/app/upload-keystore.jks
 *.jks
 *.keystore
+
+# Uploaded user media
+backend/media/

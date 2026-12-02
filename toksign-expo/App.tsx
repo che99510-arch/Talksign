@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, SafeAreaView, StyleSheet } from 'react-native';
+import { ActivityIndicator, StyleSheet } from 'react-native';
+import { SafeAreaProvider, SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from './src/AuthContext';
 import { fetchCurrentUser } from './src/authApi';
@@ -22,12 +23,15 @@ import {
   SettingsScreen,
 } from './src/Screens';
 import { Person, Screen, TokenPair, User } from './src/types';
+import { C } from './src/theme';
 
 export default function App() {
   return (
-    <AuthProvider>
-      <Root />
-    </AuthProvider>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <Root />
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }
 
@@ -76,7 +80,7 @@ function Root() {
 
   if (state.status === 'loading') {
     return (
-      <SafeAreaView style={[s.root, s.center]}>
+      <SafeAreaView style={[s.root, s.center]} edges={['top', 'left', 'right']}>
         <ActivityIndicator color="#0A7CFF" size="large" />
       </SafeAreaView>
     );
@@ -84,7 +88,7 @@ function Root() {
 
   if (state.status === 'signedOut') {
     return (
-      <SafeAreaView style={s.root}>
+      <SafeAreaView style={[s.root, s.authRoot]} edges={['top', 'left', 'right']}>
         {authScreen === 'welcome' && (
           <WelcomeScreen onGetStarted={() => setAuthScreen('register')} onLogin={() => setAuthScreen('login')} />
         )}
@@ -136,8 +140,10 @@ function Root() {
     );
   }
 
+  const mainEdges: Edge[] = mainScreen === 'dashboard' ? ['left', 'right'] : ['top', 'left', 'right', 'bottom'];
+
   return (
-    <SafeAreaView style={s.root}>
+    <SafeAreaView style={s.root} edges={mainEdges}>
       {mainScreen === 'dashboard' && (
         <Dashboard
           onChat={openChat}
@@ -187,5 +193,6 @@ function Root() {
 
 const s = StyleSheet.create({
   root: { flex: 1 },
+  authRoot: { backgroundColor: C.primary },
   center: { alignItems: 'center', justifyContent: 'center' },
 });

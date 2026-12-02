@@ -4,7 +4,9 @@ from rest_framework_simplejwt.views import TokenBlacklistView, TokenRefreshView
 from .views import (
     ApiLoginView,
     ApiMeView,
+    ApiProfilePictureView,
     ApiRegisterView,
+    ApiUsernameCheckView,
     EmailLoginView,
     EmailRegisterView,
     FeedbackView,
@@ -25,6 +27,8 @@ urlpatterns = [
     path('api/auth/token/refresh/', TokenRefreshView.as_view(), name='api-token-refresh'),
     path('api/auth/token/blacklist/', TokenBlacklistView.as_view(), name='api-token-blacklist'),
     path('api/auth/me/', ApiMeView.as_view(), name='api-me'),
+    path('api/auth/me/picture/', ApiProfilePictureView.as_view(), name='api-profile-picture'),
+    path('api/auth/username/check/', ApiUsernameCheckView.as_view(), name='api-username-check'),
 
     # OTP authentication (primary flow)
     path('v1/auth/otp/request', OTPRequestView.as_view(), name='otp-request'),
