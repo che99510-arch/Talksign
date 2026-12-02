@@ -14,10 +14,16 @@ from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from rest_framework_simplejwt.tokens import AccessToken
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import OTPChallenge, UserProfile
-from .serializers import FeedbackReportSerializer
+from .phone import normalize_phone
+from .serializers import (
+    FeedbackReportSerializer,
+    LoginSerializer,
+    RegisterSerializer,
+    UserSerializer,
+)
 
 
 User = get_user_model()
@@ -32,15 +38,6 @@ CLIPS = {
     'thank you': 'clip_thanks',
     'good morning': 'clip_good_morning',
 }
-
-
-def normalize_phone(value):
-    if not isinstance(value, str) or not value.strip():
-        return None
-    phone = re.sub(r'[\s().-]', '', value.strip())
-    if not re.fullmatch(r'\+\d{7,15}', phone):
-        raise ValidationError('Enter a valid phone number including country code (e.g. +447911123456).')
-    return phone
 
 
 def _generate_otp():
@@ -65,9 +62,11 @@ def user_response(user):
 
 
 def session_response(user, is_new_user=False):
+    refresh = RefreshToken.for_user(user)
     return {
         **user_response(user),
-        'accessToken': str(AccessToken.for_user(user)),
+        'accessToken': str(refresh.access_token),
+        'refreshToken': str(refresh),
         'isNewUser': is_new_user,
     }
 
@@ -389,3 +388,99 @@ class FeedbackView(APIView):
             )
         serializer.save(user=request.user)
         return Response({'saved': True}, status=status.HTTP_201_CREATED)
+
+
+# ---------------------------------------------------------------------------
+# Communication-profile auth (/api/auth/*)
+# ---------------------------------------------------------------------------
+
+def _profile_for(user):
+    profile, _ = UserProfile.objects.get_or_create(user=user)
+    return profile
+
+
+def _token_pair(user):
+    refresh = RefreshToken.for_user(user)
+    return {'access': str(refresh.access_token), 'refresh': str(refresh)}
+
+
+def _username_for_identifier(identifier):
+    value = identifier.strip()
+    if '@' in value:
+        return value.lower()
+    try:
+        phone = normalize_phone(value)
+    except ValidationError:
+        return None
+    profile = UserProfile.objects.select_related('user').filter(phone_number=phone).first()
+    return profile.user.username if profile else None
+
+
+class ApiRegisterView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_scope = 'auth_register'
+
+    def post(self, request):
+        serializer = RegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    username=data['email'],
+                    email=data['email'],
+                    password=data['password'],
+                )
+                profile = UserProfile.objects.create(
+                    user=user,
+                    full_name=data['full_name'].strip(),
+                    phone_number=data.get('phone_number'),
+                )
+        except IntegrityError:
+            return Response(
+                {'detail': 'An account with these details already exists.'},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(
+            {'user': UserSerializer(profile).data, **_token_pair(user)},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ApiLoginView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_scope = 'auth_login'
+
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        username = _username_for_identifier(serializer.validated_data['identifier'])
+        user = (
+            authenticate(
+                request,
+                username=username,
+                password=serializer.validated_data['password'],
+            )
+            if username
+            else None
+        )
+        if user is None:
+            logger.warning('api.login rejected')
+            return Response(
+                {'detail': 'Incorrect email/phone or password.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        return Response({'user': UserSerializer(_profile_for(user)).data, **_token_pair(user)})
+
+
+class ApiMeView(APIView):
+    def get(self, request):
+        return Response(UserSerializer(_profile_for(request.user)).data)
+
+    def patch(self, request):
+        serializer = UserSerializer(_profile_for(request.user), data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)

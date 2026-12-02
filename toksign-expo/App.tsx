@@ -1,7 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, SafeAreaView, StyleSheet } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
 
+import { AuthProvider, useAuth } from './src/AuthContext';
+import { fetchCurrentUser } from './src/authApi';
+import type { AuthSession } from './src/api';
+import { saveTokens } from './src/session';
+import LoginScreen from './src/LoginScreen';
+import RegisterScreen from './src/RegisterScreen';
+import OnboardingScreen from './src/OnboardingScreen';
 import WelcomeScreen from './src/WelcomeScreen';
 import PhoneScreen from './src/PhoneScreen';
 import OtpScreen from './src/OtpScreen';
@@ -15,92 +21,60 @@ import {
   LessonScreen,
   SettingsScreen,
 } from './src/Screens';
-import { Person, Screen } from './src/types';
-import { ApiRequestError, AuthSession, verifySession } from './src/api';
-
-const TOKEN_KEY = 'tokSign.accessToken';
+import { Person, Screen, TokenPair, User } from './src/types';
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('welcome');
+  return (
+    <AuthProvider>
+      <Root />
+    </AuthProvider>
+  );
+}
+
+function Root() {
+  const auth = useAuth();
+  const { state } = auth;
+  const [authScreen, setAuthScreen] = useState<Screen>('welcome');
+  const [mainScreen, setMainScreen] = useState<Screen>('dashboard');
   const [activePerson, setActivePerson] = useState<Person>(PEOPLE[0]);
   const [audioCall, setAudioCall] = useState(false);
-  const [restoringSession, setRestoringSession] = useState(true);
-
-  // OTP flow state — passed between the three auth screens
   const [pendingPhone, setPendingPhone] = useState('');
-  const [pendingSession, setPendingSession] = useState<AuthSession | null>(null);
+  const [setupSession, setSetupSession] = useState<AuthSession | null>(null);
 
-  const go = (s: Screen) => setScreen(s);
-
+  const go = (s: Screen) => setMainScreen(s);
   const openChat = (p: Person) => { setActivePerson(p); go('chat'); };
   const openCall = (audio: boolean) => { setAudioCall(audio); go(audio ? 'audio' : 'video'); };
 
-  // ---- Session restore on launch ----------------------------------------
   useEffect(() => {
-    let active = true;
-    const restore = async () => {
-      try {
-        const token = await SecureStore.getItemAsync(TOKEN_KEY);
-        if (token) {
-          try {
-            await verifySession(token);
-            if (active) setScreen('dashboard');
-          } catch (err) {
-            if (err instanceof ApiRequestError && err.status === 401) {
-              await SecureStore.deleteItemAsync(TOKEN_KEY);
-            } else {
-              console.warn('Could not restore TokSign session:', err);
-            }
-          }
-        }
-      } finally {
-        if (active) setRestoringSession(false);
-      }
-    };
-    void restore().catch((err: unknown) => {
-      console.error('Session restore error:', err);
-      if (active) setRestoringSession(false);
-    });
-    return () => { active = false; };
-  }, []);
+    if (state.status === 'signedOut') setAuthScreen('welcome');
+  }, [state.status]);
 
-  // ---- Auth flow handlers ------------------------------------------------
-
-  // Screen 1 → Screen 2: code was sent to this phone number
-  const handleCodeSent = (phoneNumber: string) => {
-    setPendingPhone(phoneNumber);
-    go('otp');
+  const handleSignedIn = async (tokens: TokenPair, user: User) => {
+    await auth.signIn(tokens, user);
+    setMainScreen('dashboard');
   };
 
-  // Screen 2 → Screen 3 (new user) or Dashboard (returning user)
+  // New OTP users finish profile setup before they are signed in to the app.
   const handleOtpVerified = async (session: AuthSession) => {
-    await SecureStore.setItemAsync(TOKEN_KEY, session.accessToken);
     if (session.isNewUser) {
-      setPendingSession(session);
-      go('profile-setup');
-    } else {
-      setPendingSession(null);
-      go('dashboard');
+      await saveTokens({ access: session.accessToken, refresh: session.refreshToken });
+      setSetupSession(session);
+      setAuthScreen('profile-setup');
+      return;
     }
+    const tokens = { access: session.accessToken, refresh: session.refreshToken };
+    await saveTokens(tokens);
+    await handleSignedIn(tokens, await fetchCurrentUser());
   };
 
-  // Screen 3 → Dashboard
-  const handleProfileDone = () => {
-    setPendingSession(null);
-    go('dashboard');
+  const handleProfileDone = async () => {
+    if (!setupSession) return;
+    const tokens = { access: setupSession.accessToken, refresh: setupSession.refreshToken };
+    setSetupSession(null);
+    await handleSignedIn(tokens, await fetchCurrentUser());
   };
 
-  // Sign-out (called from Dashboard / Settings)
-  const handleSignOut = async () => {
-    await SecureStore.deleteItemAsync(TOKEN_KEY);
-    setPendingPhone('');
-    setPendingSession(null);
-    go('welcome');
-  };
-
-  // -----------------------------------------------------------------------
-
-  if (restoringSession) {
+  if (state.status === 'loading') {
     return (
       <SafeAreaView style={[s.root, s.center]}>
         <ActivityIndicator color="#0A7CFF" size="large" />
@@ -108,38 +82,63 @@ export default function App() {
     );
   }
 
+  if (state.status === 'signedOut') {
+    return (
+      <SafeAreaView style={s.root}>
+        {authScreen === 'welcome' && (
+          <WelcomeScreen onGetStarted={() => setAuthScreen('register')} onLogin={() => setAuthScreen('login')} />
+        )}
+        {authScreen === 'login' && (
+          <LoginScreen
+            onBack={() => setAuthScreen('welcome')}
+            onSignedIn={handleSignedIn}
+            onRegister={() => setAuthScreen('register')}
+            onPhoneLogin={() => setAuthScreen('phone')}
+          />
+        )}
+        {authScreen === 'register' && (
+          <RegisterScreen
+            onBack={() => setAuthScreen('welcome')}
+            onSignedIn={handleSignedIn}
+            onLogin={() => setAuthScreen('login')}
+            onPhoneLogin={() => setAuthScreen('phone')}
+          />
+        )}
+        {authScreen === 'phone' && (
+          <PhoneScreen
+            onBack={() => setAuthScreen('welcome')}
+            onCodeSent={(phone) => { setPendingPhone(phone); setAuthScreen('otp'); }}
+          />
+        )}
+        {authScreen === 'otp' && (
+          <OtpScreen
+            phoneNumber={pendingPhone}
+            onVerified={handleOtpVerified}
+            onBack={() => setAuthScreen('phone')}
+          />
+        )}
+        {authScreen === 'profile-setup' && setupSession && (
+          <ProfileSetupScreen
+            accessToken={setupSession.accessToken}
+            phoneNumber={pendingPhone}
+            onDone={() => { void handleProfileDone(); }}
+          />
+        )}
+      </SafeAreaView>
+    );
+  }
+
+  if (!state.user.onboarding_completed) {
+    return (
+      <SafeAreaView style={s.root}>
+        <OnboardingScreen user={state.user} />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={s.root}>
-      {/* ---- Intro / Welcome -------------------------------------------- */}
-      {screen === 'welcome' && (
-        <WelcomeScreen onGetStarted={() => go('phone')} />
-      )}
-
-      {/* ---- Auth: Screen 1 — Phone entry ------------------------------- */}
-      {screen === 'phone' && (
-        <PhoneScreen onCodeSent={handleCodeSent} />
-      )}
-
-      {/* ---- Auth: Screen 2 — OTP verification -------------------------- */}
-      {screen === 'otp' && (
-        <OtpScreen
-          phoneNumber={pendingPhone}
-          onVerified={handleOtpVerified}
-          onBack={() => go('phone')}
-        />
-      )}
-
-      {/* ---- Auth: Screen 3 — Profile setup (new users only) ------------ */}
-      {screen === 'profile-setup' && pendingSession && (
-        <ProfileSetupScreen
-          accessToken={pendingSession.accessToken}
-          phoneNumber={pendingPhone}
-          onDone={handleProfileDone}
-        />
-      )}
-
-      {/* ---- Main app --------------------------------------------------- */}
-      {screen === 'dashboard' && (
+      {mainScreen === 'dashboard' && (
         <Dashboard
           onChat={openChat}
           onCall={openCall}
@@ -150,7 +149,7 @@ export default function App() {
         />
       )}
 
-      {screen === 'chat' && (
+      {mainScreen === 'chat' && (
         <ChatScreen
           person={activePerson}
           onBack={() => go('dashboard')}
@@ -159,7 +158,7 @@ export default function App() {
         />
       )}
 
-      {(screen === 'video' || screen === 'audio') && (
+      {(mainScreen === 'video' || mainScreen === 'audio') && (
         <CallScreen
           person={activePerson}
           audio={audioCall}
@@ -167,19 +166,19 @@ export default function App() {
         />
       )}
 
-      {screen === 'camera' && (
+      {mainScreen === 'camera' && (
         <SignCameraScreen onBack={() => go('dashboard')} />
       )}
 
-      {screen === 'text' && (
+      {mainScreen === 'text' && (
         <TextToSignScreen onBack={() => go('dashboard')} />
       )}
 
-      {screen === 'lesson' && (
+      {mainScreen === 'lesson' && (
         <LessonScreen onBack={() => go('dashboard')} />
       )}
 
-      {screen === 'settings' && (
+      {mainScreen === 'settings' && (
         <SettingsScreen onBack={() => go('dashboard')} />
       )}
     </SafeAreaView>

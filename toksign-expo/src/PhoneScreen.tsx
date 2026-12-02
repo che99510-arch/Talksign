@@ -39,10 +39,11 @@ const COUNTRIES = [
 type Country = (typeof COUNTRIES)[number];
 
 type Props = {
+  onBack: () => void;
   onCodeSent: (phoneNumber: string) => void;
 };
 
-export default function PhoneScreen({ onCodeSent }: Props) {
+export default function PhoneScreen({ onBack, onCodeSent }: Props) {
   const [country, setCountry] = useState<Country>(COUNTRIES[0]);
   const [localNumber, setLocalNumber] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -94,6 +95,9 @@ export default function PhoneScreen({ onCodeSent }: Props) {
       <View style={s.header}>
         <View style={s.headerCircle1} />
         <View style={s.headerCircle2} />
+        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Go back" style={s.backBtn}>
+          <Text style={s.backText}>← Back</Text>
+        </Pressable>
         <View style={s.logoRow}>
           <View style={s.logoMini}>
             <Text style={{ fontSize: 22 }}>✋</Text>
@@ -205,6 +209,8 @@ export default function PhoneScreen({ onCodeSent }: Props) {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: C.primary },
   header: { paddingTop: 16, paddingHorizontal: 28, paddingBottom: 32, overflow: 'hidden' },
+  backBtn: { minHeight: 48, justifyContent: 'center', marginBottom: 6 },
+  backText: { color: '#FFFFFFCC', fontSize: 15, fontWeight: '600' },
   headerCircle1: {
     position: 'absolute', width: 200, height: 200, borderRadius: 100,
     backgroundColor: '#FFFFFF15', top: -60, right: -40,

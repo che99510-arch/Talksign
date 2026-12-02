@@ -3,6 +3,15 @@ from django.db import models
 from django.utils import timezone
 
 
+def default_accessibility_settings():
+    return {
+        'caption_font_size': 16,
+        'high_contrast': False,
+        'auto_play_sign_clips': True,
+        'aac_quick_phrases': [],
+    }
+
+
 class OTPChallenge(models.Model):
     phone_number = models.CharField(max_length=16)
     code = models.CharField(max_length=6)
@@ -18,6 +27,19 @@ class OTPChallenge(models.Model):
 
 
 class UserProfile(models.Model):
+    class CommMode(models.TextChoices):
+        DEAF = 'deaf', 'Deaf / sign language user'
+        NON_SPEAKING = 'non_speaking', 'Non-speaking user (AAC)'
+        HEARING = 'hearing', 'Hearing & speaking user'
+
+    class PreferredLanguage(models.TextChoices):
+        EN = 'en', 'English'
+        FR = 'fr', 'French'
+
+    class SignSystem(models.TextChoices):
+        CSL_ASL = 'csl_asl', 'CSL / ASL'
+        LSF = 'lsf', 'LSF'
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -26,6 +48,25 @@ class UserProfile(models.Model):
     full_name = models.CharField(max_length=150, blank=True)
     phone_number = models.CharField(max_length=16, unique=True, null=True, blank=True)
     photo_url = models.TextField(blank=True, default='')
+    comm_mode = models.CharField(
+        max_length=16,
+        choices=CommMode.choices,
+        null=True,
+        blank=True,
+        default=None,
+    )
+    preferred_language = models.CharField(
+        max_length=2,
+        choices=PreferredLanguage.choices,
+        default=PreferredLanguage.EN,
+    )
+    sign_system = models.CharField(
+        max_length=16,
+        choices=SignSystem.choices,
+        default=SignSystem.CSL_ASL,
+    )
+    accessibility_settings = models.JSONField(default=default_accessibility_settings)
+    onboarding_completed = models.BooleanField(default=False)
 
 
 class FeedbackReport(models.Model):

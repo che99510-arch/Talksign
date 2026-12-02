@@ -1,9 +1,11 @@
 export type Screen =
   | 'welcome'
+  | 'login'
+  | 'register'
   | 'phone'
   | 'otp'
   | 'profile-setup'
-  | 'auth'
+  | 'onboarding'
   | 'dashboard'
   | 'chat'
   | 'text'
@@ -11,12 +13,9 @@ export type Screen =
   | 'audio'
   | 'camera'
   | 'lesson'
-  | 'settings'
-  | 'newchat'
-  | 'profile'
-  | 'status';
+  | 'settings';
 
-export type Tab = 'chats' | 'learn' | 'calls' | 'me';
+export type Tab = 'chats' | 'calls' | 'profile';
 
 export type Person = {
   id: string;
@@ -42,4 +41,46 @@ export type Message = {
   type: 'text' | 'voice' | 'image';
 };
 
-export type AuthMode = 'signin' | 'signup';
+export type CommMode = 'deaf' | 'non_speaking' | 'hearing';
+
+export type PreferredLanguage = 'en' | 'fr';
+
+export type SignSystem = 'csl_asl' | 'lsf';
+
+export type AccessibilitySettings = {
+  caption_font_size: number;
+  high_contrast: boolean;
+  auto_play_sign_clips: boolean;
+  aac_quick_phrases: string[];
+};
+
+export type User = {
+  id: number;
+  email: string;
+  phone_number: string | null;
+  full_name: string;
+  photo_url: string;
+  comm_mode: CommMode | null;
+  preferred_language: PreferredLanguage;
+  sign_system: SignSystem;
+  accessibility_settings: AccessibilitySettings;
+  onboarding_completed: boolean;
+};
+
+export type UserPatch = {
+  full_name?: string;
+  comm_mode?: CommMode;
+  preferred_language?: PreferredLanguage;
+  sign_system?: SignSystem;
+  accessibility_settings?: Partial<AccessibilitySettings>;
+  onboarding_completed?: boolean;
+};
+
+export type TokenPair = {
+  access: string;
+  refresh: string;
+};
+
+export type AuthResponse = TokenPair & {
+  user: User;
+};

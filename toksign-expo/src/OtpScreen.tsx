@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { C, SHADOW } from './theme';
+import type { TextInputInstance } from 'react-native';
 import { verifyOTP, requestOTP, AuthSession } from './api';
 
 type Props = {
@@ -33,7 +34,7 @@ export default function OtpScreen({ phoneNumber, onVerified, onBack }: Props) {
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
   const [resending, setResending] = useState(false);
 
-  const inputs = useRef<(TextInput | null)[]>(Array(CODE_LENGTH).fill(null));
+  const inputs = useRef<(TextInputInstance | null)[]>(Array(CODE_LENGTH).fill(null));
   const shakeAnim = useRef(new Animated.Value(0)).current;
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
