@@ -13,6 +13,7 @@ import WelcomeScreen from './src/WelcomeScreen';
 import PhoneScreen from './src/PhoneScreen';
 import OtpScreen from './src/OtpScreen';
 import ProfileSetupScreen from './src/ProfileSetupScreen';
+import CompleteProfileScreen from './src/CompleteProfileScreen';
 import Dashboard, { PEOPLE } from './src/Dashboard';
 import ChatScreen from './src/ChatScreen';
 import CallScreen from './src/CallScreen';
@@ -44,18 +45,27 @@ function Root() {
   const [audioCall, setAudioCall] = useState(false);
   const [pendingPhone, setPendingPhone] = useState('');
   const [setupSession, setSetupSession] = useState<AuthSession | null>(null);
+  const [profileStep, setProfileStep] = useState(false);
 
   const go = (s: Screen) => setMainScreen(s);
   const openChat = (p: Person) => { setActivePerson(p); go('chat'); };
   const openCall = (audio: boolean) => { setAudioCall(audio); go(audio ? 'audio' : 'video'); };
 
   useEffect(() => {
-    if (state.status === 'signedOut') setAuthScreen('welcome');
+    if (state.status === 'signedOut') {
+      setAuthScreen('welcome');
+      setProfileStep(false);
+    }
   }, [state.status]);
 
   const handleSignedIn = async (tokens: TokenPair, user: User) => {
     await auth.signIn(tokens, user);
     setMainScreen('dashboard');
+  };
+
+  const handleRegistered = async (tokens: TokenPair, user: User) => {
+    setProfileStep(true);
+    await handleSignedIn(tokens, user);
   };
 
   // New OTP users finish profile setup before they are signed in to the app.
@@ -75,7 +85,7 @@ function Root() {
     if (!setupSession) return;
     const tokens = { access: setupSession.accessToken, refresh: setupSession.refreshToken };
     setSetupSession(null);
-    await handleSignedIn(tokens, await fetchCurrentUser());
+    await handleRegistered(tokens, await fetchCurrentUser());
   };
 
   if (state.status === 'loading') {
@@ -103,7 +113,7 @@ function Root() {
         {authScreen === 'register' && (
           <RegisterScreen
             onBack={() => setAuthScreen('welcome')}
-            onSignedIn={handleSignedIn}
+            onSignedIn={handleRegistered}
             onLogin={() => setAuthScreen('login')}
             onPhoneLogin={() => setAuthScreen('phone')}
           />
@@ -128,6 +138,14 @@ function Root() {
             onDone={() => { void handleProfileDone(); }}
           />
         )}
+      </SafeAreaView>
+    );
+  }
+
+  if (profileStep) {
+    return (
+      <SafeAreaView style={[s.root, s.authRoot]} edges={['top', 'left', 'right']}>
+        <CompleteProfileScreen user={state.user} onDone={() => setProfileStep(false)} />
       </SafeAreaView>
     );
   }

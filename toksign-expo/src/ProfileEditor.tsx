@@ -211,7 +211,7 @@ function SheetOption({
   );
 }
 
-export function ProfileIdentityForm({ user }: { user: User }) {
+export function ProfileIdentityForm({ user, onSaved }: { user: User; onSaved?: () => void }) {
   const { saveProfile } = useAuth();
   const [displayName, setDisplayName] = useState(user.display_name);
   const [username, setUsername] = useState(user.username ?? '');
@@ -274,6 +274,7 @@ export function ProfileIdentityForm({ user }: { user: User }) {
       await saveProfile(patch);
       setUsername(normalized);
       setSaved(true);
+      onSaved?.();
     } catch (err) {
       setError(messageFrom(err, 'Could not save your profile. Please try again.'));
     } finally {
