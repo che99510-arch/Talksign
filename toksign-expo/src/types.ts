@@ -20,7 +20,6 @@ export type Tab = 'chats' | 'calls' | 'profile';
 export type Person = {
   id: string;
   name: string;
-  face: string;
   color: string;
   mode: string;
   last: string;

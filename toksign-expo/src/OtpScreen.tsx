@@ -1,3 +1,4 @@
+import { Hand } from 'lucide-react-native';
 /**
  * Screen 2 — OTP verification.
  * 6-box code entry, 60-second resend timer, auto-advance on each digit.
@@ -158,7 +159,7 @@ export default function OtpScreen({ phoneNumber, onVerified, onBack }: Props) {
         </Pressable>
         <View style={s.logoRow}>
           <View style={s.logoMini}>
-            <Text style={{ fontSize: 22 }}>✋</Text>
+            <Hand size={22} color="#FFFFFF" strokeWidth={2} />
           </View>
           <Text style={s.logoText}>
             tok<Text style={s.logoAccent}>Sign</Text>

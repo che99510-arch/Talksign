@@ -1,3 +1,4 @@
+import { Hand, MessageSquare, Mic, type LucideIcon } from 'lucide-react-native';
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -6,22 +7,22 @@ import { useAuth } from './AuthContext';
 import { C, SHADOW } from './theme';
 import type { CommMode, PreferredLanguage, SignSystem, User } from './types';
 
-const MODE_OPTIONS: { id: CommMode; icon: string; title: string; detail: string }[] = [
+const MODE_OPTIONS: { id: CommMode; icon: LucideIcon; title: string; detail: string }[] = [
   {
     id: 'deaf',
-    icon: '🤟',
+    icon: Hand,
     title: 'Deaf / sign language user',
     detail: 'Sign-to-text camera, text-to-sign clips, and live captions on calls.',
   },
   {
     id: 'non_speaking',
-    icon: '💬',
+    icon: MessageSquare,
     title: 'Non-speaking user (AAC)',
     detail: 'Quick-phrase soundboard and text-to-speech in chats and calls.',
   },
   {
     id: 'hearing',
-    icon: '🗣️',
+    icon: Mic,
     title: 'Hearing & speaking',
     detail: 'Voice and text, with sign and AAC interpretation when talking with Deaf or non-speaking contacts.',
   },
@@ -79,7 +80,7 @@ export default function OnboardingScreen({ user }: { user: User }) {
             disabled={busy}
             style={[s.modeCard, selected && s.modeCardSelected]}
           >
-            <Text style={s.modeIcon}>{option.icon}</Text>
+            <View style={s.modeIcon}><option.icon size={24} color={C.primary} strokeWidth={1.9} /></View>
             <View style={s.modeText}>
               <Text style={[s.modeTitle, selected && s.modeTitleSelected]}>{option.title}</Text>
               <Text style={s.modeDetail}>{option.detail}</Text>
@@ -151,7 +152,7 @@ const s = StyleSheet.create({
     backgroundColor: C.white, marginBottom: 12, ...SHADOW.sm,
   },
   modeCardSelected: { borderColor: C.primary, backgroundColor: C.primaryLight },
-  modeIcon: { fontSize: 30 },
+  modeIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: C.primaryLight, alignItems: 'center', justifyContent: 'center' },
   modeText: { flex: 1 },
   modeTitle: { fontSize: 16, fontWeight: '700', color: C.ink },
   modeTitleSelected: { color: C.primaryDark },

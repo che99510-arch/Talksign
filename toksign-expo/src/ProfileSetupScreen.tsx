@@ -1,3 +1,4 @@
+import { Camera, Hand } from 'lucide-react-native';
 /**
  * Screen 3 — Profile setup (new users only).
  * Name field + profile photo (camera or gallery). Skipped for returning users.
@@ -97,7 +98,7 @@ export default function ProfileSetupScreen({ accessToken, phoneNumber, onDone }:
         <View style={s.headerCircle2} />
         <View style={s.logoRow}>
           <View style={s.logoMini}>
-            <Text style={{ fontSize: 22 }}>✋</Text>
+            <Hand size={22} color="#FFFFFF" strokeWidth={2} />
           </View>
           <Text style={s.logoText}>
             tok<Text style={s.logoAccent}>Sign</Text>
@@ -127,7 +128,7 @@ export default function ProfileSetupScreen({ accessToken, phoneNumber, onDone }:
               </View>
             )}
             <View style={s.cameraIcon}>
-              <Text style={{ fontSize: 16 }}>📷</Text>
+              <Camera size={16} color={C.primary} strokeWidth={2} />
             </View>
           </Pressable>
 
@@ -164,7 +165,7 @@ export default function ProfileSetupScreen({ accessToken, phoneNumber, onDone }:
             disabled={busy}
             style={({ pressed }) => [s.btn, pressed && { opacity: 0.88 }, busy && { opacity: 0.7 }]}
           >
-            <Text style={s.btnText}>{busy ? 'Saving…' : "Let's go  🤙"}</Text>
+            <Text style={s.btnText}>{busy ? 'Saving…' : "Let's go"}</Text>
           </Pressable>
 
           <Pressable onPress={() => onDone('', '')} style={s.skipBtn}>

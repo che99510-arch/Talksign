@@ -1,3 +1,4 @@
+import { Hand } from 'lucide-react-native';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -41,7 +42,7 @@ export function AuthFrame({
         )}
         <View style={s.logoRow}>
           <View style={s.logoMini}>
-            <Text style={{ fontSize: 22 }}>✋</Text>
+            <Hand size={22} color="#FFFFFF" strokeWidth={2} />
           </View>
           <Text style={s.logoText}>
             tok<Text style={s.logoAccent}>Sign</Text>

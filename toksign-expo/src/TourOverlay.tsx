@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, LayoutChangeEvent, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Check, ChevronLeft, ChevronRight, Hand, PlayCircle } from 'lucide-react-native';
 import { C, SHADOW } from './theme';
 import type { Tab } from './types';
 
 export type TourResult = 'completed' | 'skipped';
+export type TourTarget = { x: number; y: number; width: number; height: number };
 
 type TourStep = {
   id: string;
@@ -30,7 +31,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'interpreter',
     tab: 'calls',
     title: 'AI Interpreter',
-    body: 'Open the Sign Camera to turn signs into text, or use Text to Sign to see a phrase signed word by word.',
+    body: 'AI helps recognise signs in the Sign Camera, turns speech into text, adds live captions, and shows supported sign-language output in Text to Sign.',
   },
   {
     id: 'communication',
@@ -48,56 +49,61 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'profile',
     tab: 'profile',
     title: 'Your profile',
-    body: 'Add a photo, a display name and a unique @username so people can find and recognise you.',
+    body: 'Add a profile photo, a display name and a unique @username. Manage your account, sign out and replay this tour from here.',
   },
 ];
 
-type Props = {
-  visible: boolean;
+type LayerProps = {
   appName: string;
+  target?: TourTarget | null;
   onClose: (result: TourResult) => void;
   onStepChange?: (tab: Tab) => void;
 };
 
-export default function TourOverlay({ visible, appName, onClose, onStepChange }: Props) {
+export function TourLayer({ appName, target, onClose, onStepChange }: LayerProps) {
   const [started, setStarted] = useState(false);
   const [index, setIndex] = useState(0);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const fade = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    if (visible) {
-      setStarted(false);
-      setIndex(0);
-    }
-  }, [visible]);
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+  }, [fade, started, index]);
 
   useEffect(() => {
-    if (visible && started && onStepChange) onStepChange(TOUR_STEPS[index].tab);
-  }, [visible, started, index]);
+    if (started) onStepChange?.(TOUR_STEPS[index].tab);
+  }, [started, index]);
 
   const total = TOUR_STEPS.length;
   const step = TOUR_STEPS[index];
   const isLast = index === total - 1;
+  const spot = started && target && size.width > 0 ? target : null;
+
+  const onLayout = (e: LayoutChangeEvent) => setSize(e.nativeEvent.layout);
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      statusBarTranslucent
-      onRequestClose={() => onClose('skipped')}
-    >
-      <View style={s.backdrop}>
-        <View style={s.card} accessibilityViewIsModal>
+    <View style={s.layer} onLayout={onLayout}>
+      {spot ? (
+        <Spotlight target={spot} width={size.width} height={size.height} />
+      ) : (
+        <View style={[s.dim, s.fill]} />
+      )}
+      <View
+        style={[s.cardWrap, spot && { justifyContent: 'flex-end', paddingBottom: size.height - spot.y + 12 }]}
+        pointerEvents="box-none"
+      >
+        <Animated.View
+          style={[s.card, spot && { maxHeight: Math.max(260, spot.y - 24) }, { opacity: fade }]}
+          accessibilityViewIsModal
+        >
           {!started ? (
             <View style={s.intro}>
               <View style={s.introIcon}>
                 <Hand size={36} color={C.primary} strokeWidth={1.8} />
               </View>
               <Text style={s.title} accessibilityRole="header">Welcome to {appName}</Text>
-              <Text style={s.body}>
-                Take a short tour of the main features. You can skip it now and replay it anytime from
-                Accessibility & Profile.
-              </Text>
+              <Text style={s.body}>Discover a new way to communicate through Sign, Speech, and Text.</Text>
               <Pressable
                 onPress={() => setStarted(true)}
                 accessibilityRole="button"
@@ -176,18 +182,62 @@ export default function TourOverlay({ visible, appName, onClose, onStepChange }:
               </View>
             </View>
           )}
-        </View>
+        </Animated.View>
       </View>
+    </View>
+  );
+}
+
+function Spotlight({ target, width, height }: { target: TourTarget; width: number; height: number }) {
+  const bottom = target.y + target.height;
+  const right = target.x + target.width;
+  return (
+    <>
+      <View style={[s.dim, { left: 0, top: 0, width, height: target.y }]} />
+      <View style={[s.dim, { left: 0, top: bottom, width, height: Math.max(0, height - bottom) }]} />
+      <View style={[s.dim, { left: 0, top: target.y, width: target.x, height: target.height }]} />
+      <View style={[s.dim, { left: right, top: target.y, width: Math.max(0, width - right), height: target.height }]} />
+      <View
+        pointerEvents="none"
+        style={[
+          s.ring,
+          { left: target.x - 3, top: target.y - 3, width: target.width + 6, height: target.height + 6 },
+        ]}
+      />
+    </>
+  );
+}
+
+type ModalProps = {
+  visible: boolean;
+  appName: string;
+  onClose: (result: TourResult) => void;
+};
+
+export default function TourOverlay({ visible, appName, onClose }: ModalProps) {
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={() => onClose('skipped')}
+    >
+      {visible ? <TourLayer appName={appName} onClose={onClose} /> : null}
     </Modal>
   );
 }
 
 const s = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: '#0B1A2E99',
-    justifyContent: 'center',
-    padding: 20,
+  layer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50, elevation: 50 },
+  fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  dim: { position: 'absolute', backgroundColor: '#0B1A2EB8' },
+  ring: {
+    position: 'absolute', borderRadius: 16, borderWidth: 3, borderColor: C.primaryLight,
+  },
+  cardWrap: {
+    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+    padding: 20, justifyContent: 'center',
   },
   card: {
     width: '100%',

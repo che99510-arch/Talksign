@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Alert, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+  Alert, Animated, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -12,17 +12,19 @@ import {
 import { useAuth } from './AuthContext';
 import Avatar from './Avatar';
 import { ProfileIdentityForm, ProfilePhotoEditor } from './ProfileEditor';
-import TourOverlay, { type TourResult } from './TourOverlay';
+import { TourLayer, type TourResult, type TourTarget } from './TourOverlay';
 import { C, SHADOW } from './theme';
 import { CommMode, Person, PreferredLanguage, Tab, User, UserPatch } from './types';
 import { useResponsive } from './utils';
 
+type ViewHandle = React.ComponentRef<typeof View>;
+
 const PEOPLE: Person[] = [
-  { id: '1', name: 'Amara Okoye', face: '👩🏽', color: '#E3F2FD', mode: 'Signs BSL', last: 'Thank you for teaching me!', time: '9:42', unread: 2, online: true, about: 'Learning BSL every day 🤟', phone: '+44 7700 000001' },
-  { id: '2', name: 'Tunde Ekwe', face: '👨🏾', color: '#E8F5E9', mode: 'Speaks', last: 'Can we call later?', time: 'Yesterday', online: false, about: 'Available', phone: '+44 7700 000002' },
-  { id: '3', name: 'Grace Mbah', face: '👩🏿', color: '#FFF3E0', mode: 'Types', last: 'See you tomorrow 👋', time: 'Mon', online: true, about: 'Busy', phone: '+44 7700 000003' },
-  { id: '4', name: 'BSL Support Group', face: '🤝', color: '#F3E5F5', mode: 'Group', last: 'James: Great session today!', time: 'Sun', unread: 5, online: false, about: 'BSL learners community', phone: '' },
-  { id: '5', name: 'Dr. Aisha Patel', face: '👩🏽‍⚕️', color: '#E0F7FA', mode: 'Interpreter', last: 'Your next session is Friday', time: 'Sat', online: false, about: 'Certified BSL Interpreter', phone: '+44 7700 000005' },
+  { id: '1', name: 'Amara Okoye', color: '#E3F2FD', mode: 'Signs BSL', last: 'Thank you for teaching me!', time: '9:42', unread: 2, online: true, about: 'Learning BSL every day 🤟', phone: '+44 7700 000001' },
+  { id: '2', name: 'Tunde Ekwe', color: '#E8F5E9', mode: 'Speaks', last: 'Can we call later?', time: 'Yesterday', online: false, about: 'Available', phone: '+44 7700 000002' },
+  { id: '3', name: 'Grace Mbah', color: '#FFF3E0', mode: 'Types', last: 'See you tomorrow 👋', time: 'Mon', online: true, about: 'Busy', phone: '+44 7700 000003' },
+  { id: '4', name: 'BSL Support Group', color: '#F3E5F5', mode: 'Group', last: 'James: Great session today!', time: 'Sun', unread: 5, online: false, about: 'BSL learners community', phone: '' },
+  { id: '5', name: 'Dr. Aisha Patel', color: '#E0F7FA', mode: 'Interpreter', last: 'Your next session is Friday', time: 'Sat', online: false, about: 'Certified BSL Interpreter', phone: '+44 7700 000005' },
 ];
 
 const COMM_OPTIONS: { id: CommMode; label: string }[] = [
@@ -59,6 +61,9 @@ export default function Dashboard(props: Props) {
   const { state, saveProfile } = useAuth();
   const [tab, setTab] = useState<Tab>('chats');
   const [tourOpen, setTourOpen] = useState(false);
+  const [spot, setSpot] = useState<TourTarget | null>(null);
+  const rootRef = useRef<ViewHandle>(null);
+  const tabRefs = useRef<Partial<Record<Tab, ViewHandle | null>>>({});
   const insets = useSafeAreaInsets();
   const { maxContentWidth } = useResponsive();
   const user = state.status === 'signedIn' ? state.user : null;
@@ -67,6 +72,18 @@ export default function Dashboard(props: Props) {
   useEffect(() => {
     if (tourStatus === 'pending') setTourOpen(true);
   }, [tourStatus]);
+
+  useEffect(() => {
+    if (!tourOpen) return;
+    const node = tabRefs.current[tab];
+    const root = rootRef.current;
+    if (!node || !root) return;
+    node.measureLayout(
+      root,
+      (x, y, width, height) => setSpot({ x, y, width, height }),
+      () => setSpot(null),
+    );
+  }, [tourOpen, tab]);
 
   if (!user) return null;
 
@@ -78,21 +95,23 @@ export default function Dashboard(props: Props) {
   };
 
   return (
-    <View style={s.root}>
+    <View ref={rootRef} style={s.root}>
       <StatusBar style="light" />
       <TopBar topInset={insets.top} user={user} onProfile={() => setTab('profile')} onSettings={props.onSettings} />
       <View style={[s.body, { maxWidth: maxContentWidth }]}>
         <View style={s.content}>
-          {tab === 'chats' && <ChatsTab onChat={props.onChat} />}
-          {tab === 'calls' && <CallsTab onCall={props.onCall} onCamera={props.onCamera} />}
-          {tab === 'profile' && (
-            <ProfileTab
-              onText={props.onText}
-              onLesson={props.onLesson}
-              onSettings={props.onSettings}
-              onReplayTour={() => setTourOpen(true)}
-            />
-          )}
+          <FadeIn key={tab}>
+            {tab === 'chats' && <ChatsTab onChat={props.onChat} />}
+            {tab === 'calls' && <CallsTab onCall={props.onCall} onCamera={props.onCamera} />}
+            {tab === 'profile' && (
+              <ProfileTab
+                onText={props.onText}
+                onLesson={props.onLesson}
+                onSettings={props.onSettings}
+                onReplayTour={() => setTourOpen(true)}
+              />
+            )}
+          </FadeIn>
           {tab !== 'profile' && (
             <Pressable
               style={({ pressed }) => [s.fab, pressed && { opacity: 0.85 }]}
@@ -107,15 +126,25 @@ export default function Dashboard(props: Props) {
           )}
         </View>
       </View>
-      <BottomTabs tab={tab} onSelect={setTab} bottomInset={insets.bottom} />
-      <TourOverlay
-        visible={tourOpen}
-        appName="TokSign"
-        onClose={finishTour}
-        onStepChange={setTab}
-      />
+      <BottomTabs tab={tab} onSelect={setTab} bottomInset={insets.bottom} tabRefs={tabRefs} />
+      {tourOpen && (
+        <TourLayer
+          appName="TokSign"
+          target={spot}
+          onClose={finishTour}
+          onStepChange={setTab}
+        />
+      )}
     </View>
   );
+}
+
+function FadeIn({ children }: { children: React.ReactNode }) {
+  const opacity = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+  }, [opacity]);
+  return <Animated.View style={[s.content, { opacity }]}>{children}</Animated.View>;
 }
 
 function TopBar({
@@ -152,7 +181,14 @@ function TopBar({
   );
 }
 
-function BottomTabs({ tab, onSelect, bottomInset }: { tab: Tab; onSelect: (t: Tab) => void; bottomInset: number }) {
+function BottomTabs({
+  tab, onSelect, bottomInset, tabRefs,
+}: {
+  tab: Tab;
+  onSelect: (t: Tab) => void;
+  bottomInset: number;
+  tabRefs: React.RefObject<Partial<Record<Tab, ViewHandle | null>>>;
+}) {
   return (
     <View style={[s.bottomBar, { paddingBottom: Math.max(bottomInset, 8) }]}>
       {TABS.map(({ id, label, Icon }) => {
@@ -161,6 +197,7 @@ function BottomTabs({ tab, onSelect, bottomInset }: { tab: Tab; onSelect: (t: Ta
         return (
           <Pressable
             key={id}
+            ref={(node) => { tabRefs.current[id] = node; }}
             onPress={() => onSelect(id)}
             accessibilityRole="tab"
             accessibilityLabel={label}

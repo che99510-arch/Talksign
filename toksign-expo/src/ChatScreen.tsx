@@ -10,6 +10,12 @@ import {
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import {
+  ArrowLeft, Camera, Check, CheckCheck, CornerUpLeft, CornerUpRight, Copy, EllipsisVertical,
+  FileText, Hand, Image, Lock, MapPin, Mic, Paperclip, Phone, Send, Square, Star, Trash2,
+  UserRound, Video, X, type LucideIcon,
+} from 'lucide-react-native';
+import Avatar from './Avatar';
 import { C, SHADOW } from './theme';
 import { Message, Person } from './types';
 
@@ -21,11 +27,30 @@ type Props = {
 };
 
 const INIT_MESSAGES: Message[] = [
-  { id: '1', text: 'Hey! How are you doing? 😊', mine: false, time: '9:38', status: 'read', type: 'text' },
+  { id: '1', text: 'Hey! How are you doing?', mine: false, time: '9:38', status: 'read', type: 'text' },
   { id: '2', text: 'I\'m doing really well, thank you! Just practising some BSL signs.', mine: true, time: '9:40', status: 'read', type: 'text' },
   { id: '3', text: 'That\'s amazing! Which signs are you learning?', mine: false, time: '9:41', status: 'read', type: 'text' },
-  { id: '4', text: 'Greetings mostly — HELLO, GOOD MORNING, THANK YOU 🤟', mine: true, time: '9:42', status: 'read', type: 'text' },
+  { id: '4', text: 'Greetings mostly — HELLO, GOOD MORNING, THANK YOU', mine: true, time: '9:42', status: 'read', type: 'text' },
   { id: '5', text: 'Thank you for teaching me!', mine: false, time: '9:43', status: 'read', type: 'text' },
+];
+
+const QUICK_PHRASES = ['Hello!', 'Thank you', 'I need help', 'Good morning', 'See you soon!'];
+
+const ATTACHMENTS: { label: string; Icon: LucideIcon }[] = [
+  { label: 'Camera', Icon: Camera },
+  { label: 'Gallery', Icon: Image },
+  { label: 'Document', Icon: FileText },
+  { label: 'Location', Icon: MapPin },
+  { label: 'Contact', Icon: UserRound },
+  { label: 'Sign clip', Icon: Hand },
+];
+
+const MESSAGE_ACTIONS: { label: string; Icon: LucideIcon; destructive?: boolean }[] = [
+  { label: 'Reply', Icon: CornerUpLeft },
+  { label: 'Copy', Icon: Copy },
+  { label: 'Forward', Icon: CornerUpRight },
+  { label: 'Star', Icon: Star },
+  { label: 'Delete', Icon: Trash2, destructive: true },
 ];
 
 export default function ChatScreen({ person, onBack, onCall, onVideoCall }: Props) {
@@ -33,7 +58,6 @@ export default function ChatScreen({ person, onBack, onCall, onVideoCall }: Prop
   const [draft, setDraft] = useState('');
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [showAttach, setShowAttach] = useState(false);
-  const [showEmoji, setShowEmoji] = useState(false);
   const [recording, setRecording] = useState(false);
   const [selectedMsg, setSelectedMsg] = useState<string | null>(null);
   const scrollRef = useRef<any>(null);
@@ -62,63 +86,63 @@ export default function ChatScreen({ person, onBack, onCall, onVideoCall }: Prop
     setSelectedMsg(null);
   };
 
-  const quickPhrases = ['Hello! 👋', 'Thank you 🙏', 'I need help', 'Good morning ☀️', 'See you soon!'];
+  const runAction = (label: string) => {
+    if (!selectedMsg) return;
+    if (label === 'Reply') {
+      const msg = messages.find((m) => m.id === selectedMsg);
+      if (msg) setReplyTo(msg);
+    }
+    if (label === 'Delete') {
+      deleteMsg(selectedMsg);
+      return;
+    }
+    setSelectedMsg(null);
+  };
 
   return (
     <View style={s.root}>
       <StatusBar style="light" />
 
-      {/* Header */}
       <View style={s.header}>
-        <Pressable onPress={onBack} style={s.backBtn}>
-          <Text style={s.backArrow}>←</Text>
+        <Pressable onPress={onBack} style={s.iconBtn} accessibilityRole="button" accessibilityLabel="Back to chats">
+          <ArrowLeft size={24} color={C.white} strokeWidth={2} />
         </Pressable>
         <View style={s.avatarWrap}>
-          <View style={[s.avatar, { backgroundColor: person.color }]}>
-            <Text style={s.avatarEmoji}>{person.face}</Text>
-          </View>
+          <Avatar name={person.name} size={40} color={person.color} />
           {person.online && <View style={s.onlineDot} />}
         </View>
         <View style={s.headerInfo}>
-          <Text style={s.headerName}>{person.name}</Text>
+          <Text style={s.headerName} numberOfLines={1}>{person.name}</Text>
           <Text style={s.headerStatus}>
-            {person.online ? '🟢 online' : `last seen ${person.time}`}
+            {person.online ? 'Online' : `Last seen ${person.time}`}
           </Text>
         </View>
         <View style={s.headerActions}>
-          <Pressable onPress={onVideoCall} style={s.headerBtn}>
-            <Text style={s.headerBtnIcon}>📹</Text>
+          <Pressable onPress={onVideoCall} style={s.iconBtn} accessibilityRole="button" accessibilityLabel="Start video call">
+            <Video size={22} color={C.white} strokeWidth={2} />
           </Pressable>
-          <Pressable onPress={onCall} style={s.headerBtn}>
-            <Text style={s.headerBtnIcon}>📞</Text>
+          <Pressable onPress={onCall} style={s.iconBtn} accessibilityRole="button" accessibilityLabel="Start audio call">
+            <Phone size={22} color={C.white} strokeWidth={2} />
           </Pressable>
-          <Pressable style={s.headerBtn}>
-            <Text style={s.headerBtnIcon}>⋮</Text>
+          <Pressable style={s.iconBtn} accessibilityRole="button" accessibilityLabel="More options">
+            <EllipsisVertical size={22} color={C.white} strokeWidth={2} />
           </Pressable>
         </View>
       </View>
 
-      {/* Context menu overlay */}
       {selectedMsg && (
-        <Pressable style={s.overlay} onPress={() => setSelectedMsg(null)}>
-          <View style={s.contextMenu}>
-            {['Reply', 'Copy', 'Forward', 'Star', 'Delete'].map((action) => (
+        <Pressable style={s.overlay} onPress={() => setSelectedMsg(null)} accessibilityLabel="Close message options">
+          <View style={s.contextMenu} accessibilityViewIsModal>
+            {MESSAGE_ACTIONS.map(({ label, Icon, destructive }) => (
               <Pressable
-                key={action}
-                style={s.contextItem}
-                onPress={() => {
-                  if (action === 'Reply') {
-                    const msg = messages.find((m) => m.id === selectedMsg);
-                    if (msg) setReplyTo(msg);
-                  }
-                  if (action === 'Delete') deleteMsg(selectedMsg);
-                  setSelectedMsg(null);
-                }}
+                key={label}
+                style={({ pressed }) => [s.contextItem, pressed && { backgroundColor: C.bgGrey }]}
+                onPress={() => runAction(label)}
+                accessibilityRole="button"
+                accessibilityLabel={label}
               >
-                <Text style={[s.contextText, action === 'Delete' && { color: C.red }]}>
-                  {action === 'Reply' ? '↩ ' : action === 'Copy' ? '📋 ' : action === 'Forward' ? '↪ ' : action === 'Star' ? '⭐ ' : '🗑 '}
-                  {action}
-                </Text>
+                <Icon size={18} color={destructive ? C.red : C.inkMid} strokeWidth={2} />
+                <Text style={[s.contextText, destructive && { color: C.red }]}>{label}</Text>
               </Pressable>
             ))}
           </View>
@@ -130,22 +154,21 @@ export default function ChatScreen({ person, onBack, onCall, onVideoCall }: Prop
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={0}
       >
-        {/* Messages */}
         <ScrollView
           ref={scrollRef}
           style={s.msgList}
           contentContainerStyle={s.msgContent}
+          keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
         >
-          {/* Date pill */}
           <View style={s.datePill}>
             <Text style={s.datePillText}>TODAY</Text>
           </View>
 
-          {/* Encryption notice */}
           <View style={s.encryptNote}>
+            <Lock size={13} color="#795548" strokeWidth={2} />
             <Text style={s.encryptText}>
-              🔒 Messages are end-to-end encrypted. No one outside this chat can read them.
+              Messages are end-to-end encrypted. No one outside this chat can read them.
             </Text>
           </View>
 
@@ -156,12 +179,10 @@ export default function ChatScreen({ person, onBack, onCall, onVideoCall }: Prop
                 key={msg.id}
                 onLongPress={() => setSelectedMsg(msg.id)}
                 style={[s.bubbleRow, msg.mine && s.bubbleRowMine]}
+                accessibilityLabel={`${msg.mine ? 'You' : person.name} at ${msg.time}: ${msg.type === 'voice' ? 'voice message' : msg.text}`}
+                accessibilityHint="Long press for message options"
               >
-                {!msg.mine && (
-                  <View style={[s.bubbleAvatar, { backgroundColor: person.color }]}>
-                    <Text style={{ fontSize: 13 }}>{person.face}</Text>
-                  </View>
-                )}
+                {!msg.mine && <Avatar name={person.name} size={28} color={person.color} />}
                 <View style={[s.bubble, msg.mine ? s.bubbleMine : s.bubbleTheirs]}>
                   {replyMsg && (
                     <View style={[s.replyPreview, msg.mine && s.replyPreviewMine]}>
@@ -171,7 +192,7 @@ export default function ChatScreen({ person, onBack, onCall, onVideoCall }: Prop
                   )}
                   {msg.type === 'voice' ? (
                     <View style={s.voiceMsg}>
-                      <Text style={s.voiceIcon}>🎤</Text>
+                      <Mic size={18} color={msg.mine ? C.white : C.primary} strokeWidth={2} />
                       <View style={s.voiceWave}>
                         {[4, 8, 12, 6, 10, 14, 8, 5, 11, 7, 9, 13].map((h, i) => (
                           <View key={i} style={[s.voiceBar, { height: h, backgroundColor: msg.mine ? '#FFFFFF99' : C.primary + '99' }]} />
@@ -184,43 +205,42 @@ export default function ChatScreen({ person, onBack, onCall, onVideoCall }: Prop
                   )}
                   <View style={s.bubbleMeta}>
                     <Text style={[s.bubbleTime, msg.mine && s.bubbleTimeMine]}>{msg.time}</Text>
-                    {msg.mine && (
-                      <Text style={s.readTick}>
-                        {msg.status === 'read' ? '✓✓' : msg.status === 'delivered' ? '✓✓' : '✓'}
-                      </Text>
-                    )}
+                    {msg.mine && <ReadStatus status={msg.status} />}
                   </View>
                 </View>
               </Pressable>
             );
           })}
 
-          {/* Typing indicator */}
-          <View style={s.bubbleRow}>
-            <View style={[s.bubbleAvatar, { backgroundColor: person.color }]}>
-              <Text style={{ fontSize: 13 }}>{person.face}</Text>
-            </View>
+          <View style={s.bubbleRow} accessibilityLabel={`${person.name} is typing`}>
+            <Avatar name={person.name} size={28} color={person.color} />
             <View style={[s.bubble, s.bubbleTheirs, s.typingBubble]}>
-              <Text style={s.typingDots}>● ● ●</Text>
+              <View style={s.typingDot} />
+              <View style={s.typingDot} />
+              <View style={s.typingDot} />
             </View>
           </View>
         </ScrollView>
 
-        {/* Quick phrases */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           style={s.quickBar}
           contentContainerStyle={s.quickBarContent}
         >
-          {quickPhrases.map((p) => (
-            <Pressable key={p} onPress={() => setDraft(p)} style={s.quickChip}>
+          {QUICK_PHRASES.map((p) => (
+            <Pressable
+              key={p}
+              onPress={() => setDraft(p)}
+              style={({ pressed }) => [s.quickChip, pressed && { opacity: 0.8 }]}
+              accessibilityRole="button"
+              accessibilityLabel={`Insert phrase: ${p}`}
+            >
               <Text style={s.quickChipText}>{p}</Text>
             </Pressable>
           ))}
         </ScrollView>
 
-        {/* Reply preview */}
         {replyTo && (
           <View style={s.replyBar2}>
             <View style={s.replyBarAccent} />
@@ -228,42 +248,48 @@ export default function ChatScreen({ person, onBack, onCall, onVideoCall }: Prop
               <Text style={s.replyBarLabel}>Replying to</Text>
               <Text style={s.replyBarText} numberOfLines={1}>{replyTo.text}</Text>
             </View>
-            <Pressable onPress={() => setReplyTo(null)} style={s.replyClose}>
-              <Text style={s.replyCloseText}>✕</Text>
+            <Pressable
+              onPress={() => setReplyTo(null)}
+              style={s.iconBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel reply"
+            >
+              <X size={20} color={C.muted} strokeWidth={2} />
             </Pressable>
           </View>
         )}
 
-        {/* Attachment panel */}
         {showAttach && (
           <View style={s.attachPanel}>
-            {[
-              { icon: '📷', label: 'Camera' },
-              { icon: '🖼️', label: 'Gallery' },
-              { icon: '📄', label: 'Document' },
-              { icon: '📍', label: 'Location' },
-              { icon: '👤', label: 'Contact' },
-              { icon: '🤟', label: 'Sign clip' },
-            ].map((item) => (
-              <Pressable key={item.label} style={s.attachItem} onPress={() => setShowAttach(false)}>
+            {ATTACHMENTS.map(({ label, Icon }) => (
+              <Pressable
+                key={label}
+                style={({ pressed }) => [s.attachItem, pressed && { opacity: 0.8 }]}
+                onPress={() => setShowAttach(false)}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+              >
                 <View style={s.attachIcon}>
-                  <Text style={{ fontSize: 24 }}>{item.icon}</Text>
+                  <Icon size={24} color={C.primary} strokeWidth={1.9} />
                 </View>
-                <Text style={s.attachLabel}>{item.label}</Text>
+                <Text style={s.attachLabel}>{label}</Text>
               </Pressable>
             ))}
           </View>
         )}
 
-        {/* Composer */}
         <View style={s.composer}>
-          <Pressable onPress={() => { setShowAttach(!showAttach); setShowEmoji(false); }} style={s.composerBtn}>
-            <Text style={s.composerBtnIcon}>{showAttach ? '✕' : '📎'}</Text>
+          <Pressable
+            onPress={() => setShowAttach(!showAttach)}
+            style={s.composerBtn}
+            accessibilityRole="button"
+            accessibilityLabel={showAttach ? 'Close attachments' : 'Open attachments'}
+          >
+            {showAttach
+              ? <X size={22} color={C.inkMid} strokeWidth={2} />
+              : <Paperclip size={22} color={C.inkMid} strokeWidth={2} />}
           </Pressable>
           <View style={s.inputWrap}>
-            <Pressable onPress={() => setShowEmoji(!showEmoji)} style={s.emojiBtn}>
-              <Text style={{ fontSize: 20 }}>😊</Text>
-            </Pressable>
             <TextInput
               value={draft}
               onChangeText={setDraft}
@@ -273,19 +299,24 @@ export default function ChatScreen({ person, onBack, onCall, onVideoCall }: Prop
               multiline
               maxLength={1000}
               onSubmitEditing={send}
+              accessibilityLabel="Message"
             />
           </View>
           {draft.trim() ? (
-            <Pressable onPress={send} style={s.sendBtn}>
-              <Text style={s.sendIcon}>➤</Text>
+            <Pressable onPress={send} style={s.sendBtn} accessibilityRole="button" accessibilityLabel="Send message">
+              <Send size={20} color={C.white} strokeWidth={2} />
             </Pressable>
           ) : (
             <Pressable
               onPressIn={() => setRecording(true)}
               onPressOut={() => setRecording(false)}
               style={[s.sendBtn, recording && { backgroundColor: C.red }]}
+              accessibilityRole="button"
+              accessibilityLabel={recording ? 'Stop recording' : 'Hold to record a voice message'}
             >
-              <Text style={s.sendIcon}>{recording ? '⏹' : '🎤'}</Text>
+              {recording
+                ? <Square size={18} color={C.white} strokeWidth={2} fill={C.white} />
+                : <Mic size={20} color={C.white} strokeWidth={2} />}
             </Pressable>
           )}
         </View>
@@ -294,111 +325,98 @@ export default function ChatScreen({ person, onBack, onCall, onVideoCall }: Prop
   );
 }
 
+function ReadStatus({ status }: { status: Message['status'] }) {
+  if (status === 'sent') return <Check size={13} color="#FFFFFFBB" strokeWidth={2.2} />;
+  return <CheckCheck size={14} color={status === 'read' ? '#A8D8FF' : '#FFFFFFBB'} strokeWidth={2.2} />;
+}
+
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#E8F0FE' },
   header: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: C.primary,
-    paddingBottom: 12, paddingHorizontal: 10, gap: 8,
+    paddingBottom: 10, paddingHorizontal: 8, gap: 6,
   },
-  backBtn: { padding: 6 },
-  backArrow: { color: '#FFF', fontSize: 22, fontWeight: '700' },
+  iconBtn: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' },
   avatarWrap: { position: 'relative' },
-  avatar: {
-    width: 42, height: 42, borderRadius: 21,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  avatarEmoji: { fontSize: 22 },
   onlineDot: {
     position: 'absolute', right: 0, bottom: 0,
-    width: 11, height: 11, borderRadius: 6,
+    width: 12, height: 12, borderRadius: 6,
     backgroundColor: C.online, borderWidth: 2, borderColor: C.primary,
   },
   headerInfo: { flex: 1 },
-  headerName: { color: '#FFF', fontWeight: '700', fontSize: 16 },
-  headerStatus: { color: '#FFFFFFBB', fontSize: 11.5, marginTop: 1 },
-  headerActions: { flexDirection: 'row', gap: 4 },
-  headerBtn: { padding: 8 },
-  headerBtnIcon: { fontSize: 20 },
+  headerName: { color: C.white, fontWeight: '700', fontSize: 16 },
+  headerStatus: { color: '#FFFFFFCC', fontSize: 12, marginTop: 1 },
+  headerActions: { flexDirection: 'row' },
   overlay: {
     position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-    backgroundColor: '#00000044', zIndex: 100, justifyContent: 'center', alignItems: 'center',
+    backgroundColor: '#0B1A2E66', zIndex: 100, justifyContent: 'center', alignItems: 'center',
   },
   contextMenu: {
     backgroundColor: C.white, borderRadius: 16, overflow: 'hidden',
-    width: 200, ...SHADOW.md,
+    width: 220, ...SHADOW.md,
   },
-  contextItem: { paddingVertical: 14, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: C.line },
+  contextItem: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    minHeight: 52, paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: C.line,
+  },
   contextText: { fontSize: 15, color: C.ink, fontWeight: '500' },
   msgList: { flex: 1 },
-  msgContent: { paddingHorizontal: 10, paddingTop: 10, paddingBottom: 10 },
+  msgContent: { paddingHorizontal: 12, paddingTop: 12, paddingBottom: 12 },
   datePill: {
-    alignSelf: 'center', backgroundColor: '#FFFFFFCC',
-    paddingHorizontal: 14, paddingVertical: 5, borderRadius: 999, marginBottom: 10,
+    alignSelf: 'center', backgroundColor: C.white,
+    paddingHorizontal: 14, paddingVertical: 5, borderRadius: 999, marginBottom: 12,
     ...SHADOW.sm,
   },
   datePillText: { color: C.muted, fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
   encryptNote: {
-    backgroundColor: '#FFF9C4', borderRadius: 10,
-    paddingHorizontal: 14, paddingVertical: 8, marginBottom: 14, marginHorizontal: 20,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    backgroundColor: '#FFF8D6', borderRadius: 10,
+    paddingHorizontal: 14, paddingVertical: 8, marginBottom: 14, marginHorizontal: 16,
   },
-  encryptText: { color: '#795548', fontSize: 11.5, textAlign: 'center', lineHeight: 17 },
-  bubbleRow: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 4, gap: 6 },
+  encryptText: { flexShrink: 1, color: '#6D4C41', fontSize: 12, textAlign: 'center', lineHeight: 17 },
+  bubbleRow: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 6, gap: 6 },
   bubbleRowMine: { flexDirection: 'row-reverse' },
-  bubbleAvatar: {
-    width: 28, height: 28, borderRadius: 14,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 2,
-  },
   bubble: {
     maxWidth: '78%', borderRadius: 18, paddingHorizontal: 12,
     paddingTop: 8, paddingBottom: 6, ...SHADOW.sm,
   },
-  bubbleMine: {
-    backgroundColor: C.myBubbleBlue,
-    borderBottomRightRadius: 4,
-  },
-  bubbleTheirs: {
-    backgroundColor: C.white,
-    borderBottomLeftRadius: 4,
-  },
-  bubbleText: { fontSize: 14.5, color: C.ink, lineHeight: 20 },
-  bubbleTextMine: { color: '#FFF' },
+  bubbleMine: { backgroundColor: C.myBubbleBlue, borderBottomRightRadius: 4 },
+  bubbleTheirs: { backgroundColor: C.white, borderBottomLeftRadius: 4 },
+  bubbleText: { fontSize: 15, color: C.ink, lineHeight: 21 },
+  bubbleTextMine: { color: C.white },
   bubbleMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 4, marginTop: 3 },
-  bubbleTime: { fontSize: 10, color: C.muted },
-  bubbleTimeMine: { color: '#FFFFFFBB' },
-  readTick: { fontSize: 11, color: '#A8D8FF' },
+  bubbleTime: { fontSize: 11, color: C.muted },
+  bubbleTimeMine: { color: '#FFFFFFCC' },
   replyPreview: {
     flexDirection: 'row', backgroundColor: '#FFFFFF33',
     borderRadius: 8, padding: 6, marginBottom: 6, gap: 6,
   },
   replyPreviewMine: { backgroundColor: '#FFFFFF22' },
   replyBar: { width: 3, backgroundColor: '#A8D8FF', borderRadius: 2 },
-  replyText: { flex: 1, fontSize: 12, color: '#FFFFFFCC' },
+  replyText: { flex: 1, fontSize: 12, color: '#FFFFFFDD' },
   voiceMsg: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 },
-  voiceIcon: { fontSize: 18 },
   voiceWave: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   voiceBar: { width: 3, borderRadius: 2 },
   voiceDur: { fontSize: 11 },
-  typingBubble: { paddingVertical: 10, paddingHorizontal: 14 },
-  typingDots: { color: C.muted, fontSize: 16, letterSpacing: 3 },
-  quickBar: { backgroundColor: C.white, maxHeight: 46 },
+  typingBubble: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 12, paddingHorizontal: 14 },
+  typingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.faint },
+  quickBar: { backgroundColor: C.white, maxHeight: 52, flexGrow: 0 },
   quickBarContent: { paddingHorizontal: 12, paddingVertical: 8, gap: 8, flexDirection: 'row' },
   quickChip: {
     backgroundColor: C.primaryLight, borderRadius: 999,
-    paddingHorizontal: 14, paddingVertical: 6,
+    paddingHorizontal: 14, minHeight: 36, justifyContent: 'center',
     borderWidth: 1, borderColor: C.primary + '33',
   },
-  quickChipText: { color: C.primary, fontSize: 12.5, fontWeight: '600' },
+  quickChipText: { color: C.primaryDark, fontSize: 13, fontWeight: '600' },
   replyBar2: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: C.white, paddingHorizontal: 14, paddingVertical: 10,
+    backgroundColor: C.white, paddingLeft: 14, paddingRight: 4, paddingVertical: 6,
     borderTopWidth: 1, borderTopColor: C.line, gap: 10,
   },
   replyBarAccent: { width: 3, height: 36, backgroundColor: C.primary, borderRadius: 2 },
   replyBarLabel: { fontSize: 11, color: C.primary, fontWeight: '700' },
   replyBarText: { fontSize: 13, color: C.inkMid, marginTop: 2 },
-  replyClose: { padding: 6 },
-  replyCloseText: { color: C.muted, fontSize: 16 },
   attachPanel: {
     flexDirection: 'row', flexWrap: 'wrap',
     backgroundColor: C.white, padding: 16, gap: 12,
@@ -410,7 +428,7 @@ const s = StyleSheet.create({
     width: 54, height: 54, borderRadius: 27,
     backgroundColor: C.primaryLight, alignItems: 'center', justifyContent: 'center',
   },
-  attachLabel: { fontSize: 11, color: C.muted, fontWeight: '600' },
+  attachLabel: { fontSize: 12, color: C.inkMid, fontWeight: '600' },
   composer: {
     flexDirection: 'row', alignItems: 'flex-end',
     backgroundColor: C.white, paddingHorizontal: 8,
@@ -418,21 +436,18 @@ const s = StyleSheet.create({
     borderTopWidth: 1, borderTopColor: C.line,
   },
   composerBtn: {
-    width: 42, height: 42, borderRadius: 21,
+    width: 44, height: 44, borderRadius: 22,
     backgroundColor: C.bgGrey, alignItems: 'center', justifyContent: 'center',
   },
-  composerBtnIcon: { fontSize: 20 },
   inputWrap: {
     flex: 1, flexDirection: 'row', alignItems: 'center',
-    backgroundColor: C.bgGrey, borderRadius: 24,
-    paddingHorizontal: 12, minHeight: 42, maxHeight: 100,
+    backgroundColor: C.bgGrey, borderRadius: 22,
+    paddingHorizontal: 14, minHeight: 44, maxHeight: 120,
   },
-  emojiBtn: { marginRight: 6 },
-  input: { flex: 1, fontSize: 15, color: C.ink, paddingVertical: 8 },
+  input: { flex: 1, fontSize: 15, color: C.ink, paddingVertical: 10 },
   sendBtn: {
-    width: 42, height: 42, borderRadius: 21,
+    width: 44, height: 44, borderRadius: 22,
     backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center',
     ...SHADOW.blue,
   },
-  sendIcon: { color: '#FFF', fontSize: 18 },
 });
