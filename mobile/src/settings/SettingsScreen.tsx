@@ -12,6 +12,7 @@ import { useSession } from '../session/SessionProvider';
 import { type Palette, type Typography, radius, spacing } from '../theme';
 import { useThemedStyles } from '../ThemeProvider';
 import { legalPageUrl } from './legal';
+import { ProfileSection } from './ProfileSection';
 import {
   accessibilityPatch,
   CAPTION_SIZE_STEP,
@@ -112,6 +113,10 @@ export function SettingsScreen({ profile }: { profile: Profile }) {
             {notice}
           </Text>
         ) : null}
+
+        <Section title="Profile">
+          <ProfileSection profile={profile} onNotice={setNotice} onError={setError} />
+        </Section>
 
         <Section title="Communication">
           <OptionGroup label="Mode" options={COMM_MODES} value={profile.comm_mode} disabled={busy} onSelect={(value) => save({ comm_mode: value })} />

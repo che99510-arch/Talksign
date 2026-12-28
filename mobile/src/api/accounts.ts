@@ -3,6 +3,8 @@ import type { LoginInput, Profile, ProfilePatch, RegisterInput, SessionPayload }
 
 export type AccountApi = ReturnType<typeof createAccountApi>;
 
+export type ProfilePhoto = { uri: string; name: string; mimeType: string } | Blob;
+
 export function createAccountApi(client: ApiClient) {
   return {
     register: (input: RegisterInput) =>
@@ -11,6 +13,13 @@ export function createAccountApi(client: ApiClient) {
       client.request<SessionPayload>('/api/auth/login/', { method: 'POST', body: input, auth: false }),
     fetchMe: () => client.request<Profile>('/api/auth/me/'),
     updateMe: (patch: ProfilePatch) => client.request<Profile>('/api/auth/me/', { method: 'PATCH', body: patch }),
+    uploadProfilePhoto: (photo: ProfilePhoto) => {
+      const form = new FormData();
+      if (photo instanceof Blob) form.append('photo', photo, 'photo.jpg');
+      else form.append('photo', { uri: photo.uri, name: photo.name, type: photo.mimeType } as unknown as Blob);
+      return client.request<Profile>('/api/auth/me/picture/', { method: 'POST', body: form });
+    },
+    removeProfilePhoto: () => client.request<Profile>('/api/auth/me/picture/', { method: 'DELETE' }),
     deleteAccount: (password: string) =>
       client.request<void>('/api/auth/account/delete/', { method: 'POST', body: { password } }),
     registerPushToken: (token: string, platform: 'ios' | 'android') =>

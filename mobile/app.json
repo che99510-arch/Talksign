@@ -30,6 +30,12 @@
       "expo-video",
       "expo-audio",
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "BridgeSign uses your photos so you can choose a profile picture."
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "BridgeSign uses the camera to record sign clips for your messages.",

@@ -47,6 +47,8 @@ export type ProfilePatch = Partial<
   Pick<
     Profile,
     | 'full_name'
+    | 'display_name'
+    | 'username'
     | 'comm_mode'
     | 'preferred_language'
     | 'sign_system'

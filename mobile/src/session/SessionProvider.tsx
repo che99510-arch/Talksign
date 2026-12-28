@@ -26,6 +26,7 @@ type SessionValue = SessionState & {
   mediaHeaders: () => Promise<Record<string, string>>;
   signIn: (payload: SessionPayload) => Promise<void>;
   updateProfile: (patch: ProfilePatch) => Promise<void>;
+  replaceProfile: (profile: Profile) => void;
   signOut: () => Promise<void>;
   retry: () => Promise<void>;
 };
@@ -90,6 +91,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [api],
   );
 
+  const replaceProfile = useCallback((profile: Profile) => {
+    setState((current) => ({ ...current, profile }));
+  }, []);
+
   const signOut = useCallback(async () => {
     await unregisterPushToken(api);
     await api.signOut();
@@ -97,8 +102,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [api]);
 
   const value = useMemo<SessionValue>(
-    () => ({ ...state, api, chat, calls, ai, mediaHeaders, signIn, updateProfile, signOut, retry: restore }),
-    [state, api, chat, calls, ai, mediaHeaders, signIn, updateProfile, signOut, restore],
+    () => ({ ...state, api, chat, calls, ai, mediaHeaders, signIn, updateProfile, replaceProfile, signOut, retry: restore }),
+    [state, api, chat, calls, ai, mediaHeaders, signIn, updateProfile, replaceProfile, signOut, restore],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
