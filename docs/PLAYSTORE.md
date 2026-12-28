@@ -43,8 +43,14 @@ on 28 December 2026. Three groups:
    before release, or remove photo upload from the release.
 6. **Done:** the delete-message control. Long press your own message in a chat
    and confirm.
-7. **No data export.** The privacy policy says export is by request. Confirm you
-   can handle that request manually.
+7. **Data export by request.** The privacy policy says export is by request. Confirm
+   the requester's identity, then run
+   `python manage.py export_user_data <email> --output <new-file>.json` from
+   `backend/`. The command never overwrites a file. It includes the account,
+   profile, conversations, the user's own messages, call records, and sign
+   feedback. It excludes other people's messages, push token values, and media
+   files. Deliver the file securely and delete your local copy afterwards. An
+   in-app export is not built yet.
 8. **Feedback and consent.** The Sign library has "was right" and "was wrong"
    buttons that save feedback through the sign-feedback API. The feedback includes
    the typed phrase, so it is declared in the Data safety form below. No consent

@@ -147,7 +147,11 @@ You can:
 - view and change your profile and preferences in the app;
 - delete your account in Settings;
 - ask us for a copy of your data or ask us to correct or delete it, using the
-  contact above. An in-app data export is not available yet.
+  contact above. We send a copy as a JSON file after confirming who you are. The
+  copy includes your account, profile, conversations, messages you sent, call
+  records, and sign feedback. It does not include photos, sign clips, or voice
+  notes themselves, which are listed by name only. An in-app export is not
+  available yet.
 
 Depending on where you live, you may have further rights under data-protection law,
 including the right to complain to your local data-protection authority.
