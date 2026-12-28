@@ -45,10 +45,12 @@ on 28 December 2026. Three groups:
    and confirm.
 7. **No data export.** The privacy policy says export is by request. Confirm you
    can handle that request manually.
-8. **Feedback and consent.** The sign-feedback API exists but no screen calls it.
-   No consent screen exists either. Do not declare sign-data collection in the
-   Data safety form, and do not add the consent language back until the screens
-   exist.
+8. **Feedback and consent.** The Sign library has "was right" and "was wrong"
+   buttons that save feedback through the sign-feedback API. The feedback includes
+   the typed phrase, so it is declared in the Data safety form below. No consent
+   screen is needed while the app sends `consent_to_contribute: false` and
+   `include_landmarks: false`. Before either is enabled, add a consent screen and
+   update the privacy policy.
 9. **Launcher icon and in-app logo.** The in-app logo is still
    `bridgetalk-logo.png`. Check that `assets/icon.png` and the adaptive icon
    files show the BridgeSign brand you want.
@@ -78,6 +80,9 @@ on 28 December 2026. Three groups:
    - **Messages:** text messages and voice notes. Collected. Shared with the other
      people in the conversation. Deletable by deleting the message or your
      account.
+   - **Sign feedback:** the phrase you typed and the sign output shown in the Sign
+     library when you tap "was right" or "was wrong". Collected, linked to your
+     account, not shared with other users. Deletable by deleting your account.
    - **Audio:** voice notes you send are collected and stored like messages. Call
      audio and captions are processed for calls and captions and not stored after
      the call. BridgeSign does not record calls. Verify the form's retention

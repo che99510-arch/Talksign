@@ -46,9 +46,12 @@ what you control.
   call number. They never include message text.
 
 **Sign feedback**
-- The server can store feedback on a sign translation (the text, the predicted
-  output, the model version, and the time). The current app does not yet show a
-  feedback button, so no feedback is being collected at this time.
+- In the Sign library you can mark a sign translation as "was right" or "was
+  wrong". Each feedback item stores the phrase you typed, the sign output the app
+  showed, the model version, your account, and the time. It is used to review how
+  accurate the sign translations are. Feedback never includes camera images or
+  landmarks, and the app does not send it for model training.
+- You can delete your sign feedback by deleting your account.
 
 **Camera and sign recognition**
 - The camera is used for video calls and to record sign clips you choose to send.
