@@ -25,6 +25,7 @@ test('missing settings fall back to defaults', () => {
     captionFontSize: DEFAULT_CAPTION_SIZE,
     aacPhrases: DEFAULT_AAC_PHRASES,
     autoSpeakTypedMessages: false,
+    autoPlaySignClips: true,
   });
 });
 
@@ -52,4 +53,9 @@ test('the accessibility patch keeps settings it does not change', () => {
   assert.deepEqual(accessibilityPatch(undefined, { caption_font_size: 14 }), {
     accessibility_settings: { caption_font_size: 14 },
   });
+});
+
+test('incoming sign clips auto-play unless the setting is turned off', () => {
+  assert.equal(readAccessibility(undefined).autoPlaySignClips, true);
+  assert.equal(readAccessibility({ auto_play_sign_clips: false }).autoPlaySignClips, false);
 });

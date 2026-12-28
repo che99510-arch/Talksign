@@ -62,5 +62,11 @@ export function createChatApi(client: ApiClient) {
       client
         .request<{ results: ProfileSummary[] }>(`/api/auth/contacts/search/?q=${encodeURIComponent(query)}`)
         .then((page) => page.results),
+    searchMessages: (conversationId: number, query: string) =>
+      client
+        .request<{ results: ChatMessage[] }>(
+          `/api/chat/conversations/${conversationId}/messages/search/?q=${encodeURIComponent(query)}`,
+        )
+        .then((page) => page.results),
   };
 }

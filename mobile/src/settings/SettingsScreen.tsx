@@ -189,8 +189,23 @@ export function SettingsScreen({ profile }: { profile: Profile }) {
               trackColor={{ true: colors.primary, false: colors.track }}
             />
           </View>
+          <View style={styles.switchRow}>
+            <View style={styles.switchText}>
+              <Text style={styles.label}>Auto-play incoming sign clips</Text>
+              <Text style={styles.hint}>Play each sign clip you receive when it arrives.</Text>
+            </View>
+            <Switch
+              value={current.autoPlaySignClips}
+              disabled={busy}
+              onValueChange={(value) =>
+                save(accessibilityPatch(profile.accessibility_settings, { auto_play_sign_clips: value }))
+              }
+              accessibilityLabel="Auto-play incoming sign clips"
+              trackColor={{ true: colors.primary, false: colors.track }}
+            />
+          </View>
           <Text style={styles.hint}>
-            Coming in a later update: high-contrast theme and auto-play sign clips.
+            Coming in a later update: high-contrast theme.
           </Text>
         </Section>
 

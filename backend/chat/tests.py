@@ -256,3 +256,36 @@ class MessageTests(ChatTestBase):
         self.assertFalse(storage.exists(name))
         self.assertFalse(Message.objects.filter(pk=message['id']).exists())
         self.assertTrue(Conversation.objects.filter(pk=conversation_id).exists())
+
+
+class MessageSearchTests(ChatTestBase):
+    def search_url(self, conversation_id):
+        return f'/api/chat/conversations/{conversation_id}/messages/search/'
+
+    def test_finds_text_and_quick_phrases_newest_first(self):
+        conversation_id = self.direct_with(self.bob)
+        first = self.send_text(conversation_id, 'Lunch at noon?')['id']
+        self.send_text(conversation_id, 'Breakfast was late')
+        phrase = self.client.post(
+            messages_url(conversation_id), {'kind': 'aac_speech', 'body': 'Lunch, please'}, format='json'
+        ).json()['id']
+
+        results = self.client.get(self.search_url(conversation_id), {'q': 'LUNCH'}).json()['results']
+        self.assertEqual([m['id'] for m in results], [phrase, first])
+
+    def test_skips_media_even_when_its_caption_matches(self):
+        conversation_id = self.direct_with(self.bob)
+        self.send_media(conversation_id, 'sign_video', MP4_BYTES, 'clip.mp4', body='lunch clip')
+        results = self.client.get(self.search_url(conversation_id), {'q': 'lunch'}).json()['results']
+        self.assertEqual(results, [])
+
+    def test_query_is_required(self):
+        conversation_id = self.direct_with(self.bob)
+        self.assertEqual(self.client.get(self.search_url(conversation_id)).status_code, 400)
+        self.assertEqual(self.client.get(self.search_url(conversation_id), {'q': '   '}).status_code, 400)
+
+    def test_non_members_cannot_search(self):
+        conversation_id = self.direct_with(self.bob)
+        self.send_text(conversation_id, 'secret plans')
+        self.sign_in(self.carol)
+        self.assertEqual(self.client.get(self.search_url(conversation_id), {'q': 'secret'}).status_code, 404)

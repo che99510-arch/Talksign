@@ -2,13 +2,17 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
 
+import { readAccessibility } from '../settings/accessibility';
 import { useSession } from '../session/SessionProvider';
 import { colors, radius, spacing } from '../theme';
 
 type Source = { uri: string; headers: Record<string, string> };
 
-export function SignClipPlayer({ url, label }: { url: string; label: string }) {
-  const { mediaHeaders } = useSession();
+const autoPlayed = new Set<string>();
+
+export function SignClipPlayer({ url, label, autoPlay = false }: { url: string; label: string; autoPlay?: boolean }) {
+  const { mediaHeaders, profile } = useSession();
+  const playAutomatically = autoPlay && readAccessibility(profile?.accessibility_settings).autoPlaySignClips;
   const [source, setSource] = useState<Source | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -37,6 +41,12 @@ export function SignClipPlayer({ url, label }: { url: string; label: string }) {
     });
     return () => subscription.remove();
   }, [player]);
+
+  useEffect(() => {
+    if (!playAutomatically || !source || autoPlayed.has(url)) return;
+    autoPlayed.add(url);
+    player.play();
+  }, [playAutomatically, source, player, url]);
 
   if (failed) {
     return (

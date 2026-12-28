@@ -26,11 +26,13 @@ export function readAccessibility(settings: Partial<AccessibilitySettings> | und
   captionFontSize: number;
   aacPhrases: string[];
   autoSpeakTypedMessages: boolean;
+  autoPlaySignClips: boolean;
 } {
   return {
     captionFontSize: clampCaptionSize(settings?.caption_font_size ?? DEFAULT_CAPTION_SIZE),
     aacPhrases: settings?.aac_quick_phrases ?? DEFAULT_AAC_PHRASES,
     autoSpeakTypedMessages: settings?.auto_speak_typed_messages ?? false,
+    autoPlaySignClips: settings?.auto_play_sign_clips ?? true,
   };
 }
 

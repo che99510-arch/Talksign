@@ -195,6 +195,23 @@ class MessageListView(WriteScopedThrottleMixin, APIView):
         return min(max(self._int(value, 'limit'), 1), 100)
 
 
+class MessageSearchView(APIView):
+    def get(self, request, pk):
+        conversation = get_object_or_404(member_conversations(request.user), pk=pk)
+        term = request.query_params.get('q', '').strip()[:100]
+        if not term:
+            raise serializers.ValidationError({'q': ['Enter a word or phrase to search for.']})
+        messages = (
+            Message.objects.filter(
+                conversation=conversation,
+                kind__in=[Message.Kind.TEXT, Message.Kind.AAC_SPEECH],
+                body__icontains=term,
+            )
+            .order_by('-id')[:30]
+        )
+        return Response({'results': [message_payload(m, request.user, request) for m in messages]})
+
+
 class ConversationReadView(APIView):
     def post(self, request, pk):
         conversation = get_object_or_404(member_conversations(request.user), pk=pk)

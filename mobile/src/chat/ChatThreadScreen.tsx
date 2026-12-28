@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, Check, CheckCheck, ChevronLeft, MessageSquare, Mic, Phone, Plus, Send, Users, Video, Volume2 } from 'lucide-react-native';
+import { Camera, Check, CheckCheck, ChevronLeft, MessageSquare, Mic, Phone, Plus, Search, Send, Users, Video, Volume2 } from 'lucide-react-native';
 
 import { errorMessage } from '../api/client';
 import { useCalls } from '../calls/CallsProvider';
@@ -38,6 +38,8 @@ import {
   type ThreadRow,
 } from './format';
 import { useRealtime, type RealtimeEvent } from './useRealtime';
+import { MessageSearch } from './MessageSearch';
+import { PhrasePicker } from './PhrasePicker';
 import { SignVideoRecorder } from './SignVideoRecorder';
 import type { SignVideoDraft } from './signVideo';
 import { useVoiceRecorder } from './useVoiceRecorder';
@@ -76,6 +78,10 @@ export function ChatThreadScreen({
   const voiceSending = useRef(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [signRecorderOpen, setSignRecorderOpen] = useState(false);
+  const [phrasesOpen, setPhrasesOpen] = useState(false);
+  const [phraseSending, setPhraseSending] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const aacPhrases = readAccessibility(profile?.accessibility_settings).aacPhrases;
   const typingActive = useRef(false);
   const lastTypingSent = useRef(0);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -258,6 +264,19 @@ export function ChatThreadScreen({
     setSignRecorderOpen(false);
   }
 
+  async function sendPhrase(phrase: string) {
+    setPhraseSending(true);
+    try {
+      const message = await chat.sendAacSpeech(conversationId, phrase);
+      setMessages((current) => mergeMessages(current, [message]));
+      setPhrasesOpen(false);
+    } catch (caught) {
+      setNotice(errorMessage(caught));
+    } finally {
+      setPhraseSending(false);
+    }
+  }
+
   function cancelVoiceNote() {
     voice.finish().catch(() => undefined);
   }
@@ -312,6 +331,9 @@ export function ChatThreadScreen({
             {status}
           </Text>
         </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Search messages" onPress={() => setSearchOpen(true)} hitSlop={8}>
+          <Search size={22} color={colors.primary} />
+        </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Voice call" onPress={() => startCall('audio')} hitSlop={8}>
           <Phone size={22} color={colors.primary} />
         </Pressable>
@@ -344,7 +366,7 @@ export function ChatThreadScreen({
 
         <View style={styles.chips}>
           <ChatChip icon={<Camera size={18} color={colors.subtle} />} label="Sign clip" onPress={() => setSignRecorderOpen(true)} />
-          <ChatChip icon={<MessageSquare size={18} color={colors.subtle} />} label="AAC" onPress={() => comingSoon('AAC phrases')} />
+          <ChatChip icon={<MessageSquare size={18} color={colors.subtle} />} label="AAC" onPress={() => setPhrasesOpen(true)} />
         </View>
 
         <View style={styles.composer}>
@@ -402,6 +424,14 @@ export function ChatThreadScreen({
         </View>
       </KeyboardAvoidingView>
       {signRecorderOpen ? <SignVideoRecorder onClose={() => setSignRecorderOpen(false)} onSend={sendSignClip} /> : null}
+      <PhrasePicker
+        visible={phrasesOpen}
+        phrases={aacPhrases}
+        sending={phraseSending}
+        onPick={sendPhrase}
+        onClose={() => setPhrasesOpen(false)}
+      />
+      {searchOpen ? <MessageSearch conversationId={conversationId} onClose={() => setSearchOpen(false)} /> : null}
     </SafeAreaView>
   );
 }
@@ -462,7 +492,7 @@ function MessageContent({
     return (
       <View style={styles.mediaCard}>
         {message.media_url ? (
-          <SignClipPlayer url={message.media_url} label={label} />
+          <SignClipPlayer url={message.media_url} label={label} autoPlay={!mine} />
         ) : (
           <Text style={[styles.mediaCaption, { color: textColor }]}>This sign clip is unavailable.</Text>
         )}

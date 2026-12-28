@@ -121,3 +121,20 @@ test('a sign clip without a caption omits the body field', async () => {
 
   assert.equal((captured.options?.body as FormData).has('body'), false);
 });
+
+test('message search encodes the query and returns the results list', async () => {
+  const captured: { path?: string } = {};
+  const client = {
+    request: async (path: string) => {
+      captured.path = path;
+      return { results: [{ id: 4, body: 'Lunch?' }] };
+    },
+  };
+  const results = await createChatApi(client as unknown as Parameters<typeof createChatApi>[0]).searchMessages(
+    7,
+    'lunch & tea',
+  );
+
+  assert.equal(captured.path, '/api/chat/conversations/7/messages/search/?q=lunch%20%26%20tea');
+  assert.deepEqual(results, [{ id: 4, body: 'Lunch?' }]);
+});
