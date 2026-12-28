@@ -1,0 +1,101 @@
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { errorMessage } from '../api/client';
+import type { CallRecord } from '../api/types';
+import { Avatar } from '../components/Avatar';
+import { colors, radius, spacing, type } from '../theme';
+import { CallScreen } from './CallScreen';
+import { useCalls } from './CallsProvider';
+
+export function CallOverlay() {
+  const { active, incoming, closeCall } = useCalls();
+  if (active) {
+    return (
+      <View style={StyleSheet.absoluteFill}>
+        <CallScreen call={active} onClose={closeCall} />
+      </View>
+    );
+  }
+  if (incoming) return <IncomingBanner call={incoming} />;
+  return null;
+}
+
+function IncomingBanner({ call }: { call: CallRecord }) {
+  const { answer, decline } = useCalls();
+  const [busy, setBusy] = useState<'answer' | 'decline' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(action: 'answer' | 'decline') {
+    setBusy(action);
+    setError(null);
+    try {
+      if (action === 'answer') await answer(call);
+      else await decline(call);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const kind = call.media === 'video' ? 'video' : 'audio';
+  return (
+    <View style={styles.wrap} pointerEvents="box-none">
+      <SafeAreaView edges={['top']} pointerEvents="box-none">
+        <View style={styles.banner} accessibilityRole="alert">
+          <Avatar name={call.peer.display_name} size={44} online={call.peer.online} />
+          <View style={styles.text}>
+            <Text style={styles.kind}>Incoming {kind} call</Text>
+            <Text style={styles.name} numberOfLines={1}>
+              {call.peer.display_name}
+            </Text>
+            {error ? <Text style={styles.error}>{error}</Text> : null}
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Decline ${kind} call from ${call.peer.display_name}`}
+            accessibilityState={{ disabled: busy !== null }}
+            disabled={busy !== null}
+            onPress={() => run('decline')}
+            style={[styles.action, styles.decline]}
+          >
+            {busy === 'decline' ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.actionLabel}>Decline</Text>}
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Answer ${kind} call from ${call.peer.display_name}`}
+            accessibilityState={{ disabled: busy !== null }}
+            disabled={busy !== null}
+            onPress={() => run('answer')}
+            style={[styles.action, styles.answer]}
+          >
+            {busy === 'answer' ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.actionLabel}>Answer</Text>}
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'flex-start', zIndex: 10 },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    margin: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.ink,
+  },
+  text: { flex: 1, gap: 2 },
+  kind: { fontSize: 13, color: colors.dot },
+  name: { ...type.title, color: colors.onPrimary, fontSize: 17 },
+  error: { fontSize: 13, color: colors.onPrimary, fontWeight: '600' },
+  action: { minWidth: 76, paddingVertical: spacing.sm, borderRadius: radius.pill, alignItems: 'center' },
+  decline: { backgroundColor: colors.danger },
+  answer: { backgroundColor: colors.online },
+  actionLabel: { fontSize: 15, fontWeight: '700', color: colors.onPrimary },
+});

@@ -1,74 +1,155 @@
-# Privacy Policy — TokSign
+# Privacy Policy — BridgeSign
 
-**Effective date:** 26 October 2026
+**Last updated:** 28 December 2026 (draft — review before publishing)
 
-TokSign ("the app") helps Deaf, mute, and hearing users communicate through
-British Sign Language (BSL), live captions, text chat, and calls with an AI
-interpreter panel. This policy explains what the app stores, what it sends,
-and what you control. Replace the contact address below before publishing,
-and host this document at a public URL — Play Console requires one.
+BridgeSign helps Deaf, hard-of-hearing, and speaking people communicate through
+text chat, voice and video calls with live captions, and sign-language features.
+This policy explains what BridgeSign stores, what it sends, who receives it, and
+what you control.
 
-**Contact:** [your team email — e.g. privacy@toksign.app]
+**Contact:** che44367@gmail.com
+**Developer:** Group 7, BridgeSign class project
 
-## 1. Data stored on your device
+## 1. What we collect
 
-While the app runs in demo mode (no backend connected), everything stays on
-your device in local app storage (SharedPreferences):
+**Account**
+- Full name and email address (required to create an account).
+- Password, stored only as a salted hash. We cannot read it.
+- Optional: phone number, username, display name, and a profile photo.
 
-- Sign-in preference and display preferences (text size, high contrast,
-  reduced motion, caption size, flash alerts).
-- **Consent records**, including the exact policy version you agreed to and
-  the date/time (you can withdraw consent in Settings at any time).
-- Practice/learning progress (spaced-repetition card schedule).
-- Demo chat history created while exploring the app.
+**Profile and preferences**
+- Whether you can be found by search (off by default).
+- Communication mode, preferred language, sign system.
+- Accessibility settings: caption size, high contrast, auto-play sign clips,
+  auto-speak typed messages, and your quick phrases.
 
-Nothing above leaves your device in demo mode.
+**Messages**
+- Text messages you send in conversations. Recipients in that conversation can
+  read them.
+- Voice notes and sign clips you send: the audio or video file, its length, and
+  any caption you add. They are stored on our server and shared with the other
+  people in that conversation.
 
-## 2. Data the app will send when a backend is connected
+**Calls**
+- Call records: who called whom, audio or video, status, and start and end times.
+- Call audio and video are carried by LiveKit media servers while the call is
+  active. BridgeSign does not record calls.
 
-The app is built to connect to a TokSign backend. When that is enabled:
+**Captions**
+- When captions are on during a call, the call's speech is converted to text by
+  a speech-recognition model that runs on our server. Captions are sent to people
+  in the call. They are not saved.
 
-- **Account data:** email address or phone number you provide to sign in,
-  used only to authenticate your account.
-- **Messages and call metadata:** the content you send in chats and calls,
-  delivered to recipients and processed to provide captions, sign
-  recognition and translation.
-- **Feedback:** when you mark a recognition as wrong or correct, we record
-  the result, the model version, and the time — to improve accuracy.
-- **Sign-recognition data (STRICTLY OPTIONAL):** camera landmarks or short
-  clips are **never** uploaded unless you gave explicit, recorded consent
-  for data contribution, and you can withdraw it at any time in Settings.
+**Notifications**
+- A push token for your device, so we can send you notifications.
+- Notifications say only "New message" or "Incoming call", with a conversation or
+  call number. They never include message text.
 
-## 3. What we do NOT do
+**Sign feedback**
+- The server can store feedback on a sign translation (the text, the predicted
+  output, the model version, and the time). The current app does not yet show a
+  feedback button, so no feedback is being collected at this time.
 
-- We do **not** sell your personal data or share it with advertisers.
-- There is **no** advertising SDK and no behavioural tracking.
-- We do not use your conversations for model training without the explicit
-  consent described above.
-- We do not knowingly collect data from children under 13; the app is not
-  directed at children.
+**Camera and sign recognition**
+- The camera is used for video calls and to record sign clips you choose to send.
+  A sign clip is uploaded only when you send it.
+- BridgeSign does not currently recognise signing from your camera, and no camera
+  landmarks are collected.
 
-## 4. AI disclaimer
+**Device and session**
+- Your sign-in session is kept in secure device storage (Keychain on iOS,
+  Keystore on Android).
+- Server logs record events such as sign-in, account creation, and call creation,
+  with account and call numbers. We do not intentionally log message text, email
+  addresses, or phone numbers.
 
-TokSign uses AI that can make mistakes. It is an aid, not a qualified human
-interpreter, and must not be relied upon for medical, legal, or emergency
-situations. This notice appears in the app itself.
+**Device permissions**
+- Camera: for video calls and recording sign clips.
+- Microphone: for calls, live captions, and voice notes.
+- Notifications: optional, for message and call alerts.
 
-## 5. Security and retention
+## 2. How we use it
 
-- Data in transit is encrypted (HTTPS/WSS) when the backend is enabled.
-- Consent-gated sign data is retained only while consent is active, then
-  deleted on request.
-- Account deletion is available in **Settings → Delete account**, which
-  removes your account and associated messages.
+We use your information to:
+- create and secure your account and keep you signed in;
+- deliver messages, calls, captions, and notifications;
+- apply your accessibility and communication settings;
+- keep the service running and investigate faults.
 
-## 6. Your rights
+We do not use your messages or calls to train AI models.
 
-Access, correction, deletion, and consent withdrawal are available in-app
-(Settings) or via the contact address above. Where GDPR/UK GDPR applies, you
-may also lodge a complaint with your supervisory authority.
+## 3. Who receives your information
 
-## 7. Changes
+- **Infrastructure providers:** our server hosting and database, and the LiveKit
+  service that carries call audio and video. [Name the providers in production.]
+- **Notification delivery:** the Expo push service sends notifications through
+  Google (Android) and Apple (iOS). They receive your push token and the short
+  notification text above.
+- **Other people:** your profile details and messages are visible to the people
+  in your conversations. Search finds you only if you turn on "Discoverable" and
+  someone searches your exact email, username, or phone number.
 
-Material changes will be surfaced in-app with an updated policy version and,
-where required, a fresh consent prompt.
+We do not sell your personal information, share it with advertisers, or include
+advertising or analytics SDKs in the app.
+
+## 4. Keeping and deleting your data
+
+- Messages, call records, and profile information are kept until you delete them
+  or delete your account.
+- Calls that nobody answers within 45 seconds are marked as missed.
+- You can delete a message you sent by long pressing it in the chat and
+  confirming. It is removed for everyone in the conversation, along with any voice
+  note or sign clip attached to it.
+- **Delete your account:** Settings → Delete account. You confirm with your
+  password. This permanently removes your account, your profile and profile photo,
+  your push tokens, the messages you sent (and their files), call records that
+  involve you, and any sign feedback you submitted. Your sessions are signed out.
+  You can also delete your account from a web page, without the app, at
+  `<API host>/delete-account/`, using your email and password.
+- Backups: copies in backups may be kept for [backup retention period — fill in]
+  before they are overwritten.
+
+## 5. Security
+
+- In production, data travels over encrypted connections (HTTPS and WSS).
+  [Confirm this for your deployment before publishing.]
+- Passwords are stored as salted hashes.
+- Sign-in tokens are short-lived, rotated on use, and revoked when you sign out or
+  delete your account.
+- Private files, such as message attachments and sign clips, are kept outside the
+  public file path.
+
+No system is perfectly secure. If we learn of a breach affecting your data, we will
+tell you as the law requires.
+
+## 6. AI features
+
+BridgeSign uses automated speech recognition for captions and a sign library for
+text-to-sign. Only verified sign clips are played. Words without a verified clip
+are not translated.
+
+Automated results can be wrong. BridgeSign is an aid, not a qualified human
+interpreter. Do not rely on it for medical, legal, or emergency situations. The
+app shows this warning in the sign library and in the live captions panel.
+
+## 7. Children
+
+BridgeSign is intended for people aged 13 and over. We do not knowingly collect
+personal information from children under 13. If you believe a child under 13 has
+given us information, contact us and we will delete it.
+
+## 8. Your rights
+
+You can:
+- view and change your profile and preferences in the app;
+- delete your account in Settings;
+- ask us for a copy of your data or ask us to correct or delete it, using the
+  contact above. An in-app data export is not available yet.
+
+Depending on where you live, you may have further rights under data-protection law,
+including the right to complain to your local data-protection authority.
+
+## 9. Changes
+
+If we make material changes, we will show the new policy in the app and, where the
+law requires, ask you to agree to it again. The "Last updated" date will change.

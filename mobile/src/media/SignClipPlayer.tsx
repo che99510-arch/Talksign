@@ -1,0 +1,69 @@
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { useVideoPlayer, VideoView } from 'expo-video';
+
+import { useSession } from '../session/SessionProvider';
+import { colors, radius, spacing } from '../theme';
+
+type Source = { uri: string; headers: Record<string, string> };
+
+export function SignClipPlayer({ url, label }: { url: string; label: string }) {
+  const { mediaHeaders } = useSession();
+  const [source, setSource] = useState<Source | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setFailed(false);
+    mediaHeaders()
+      .then((headers) => {
+        if (active) setSource({ uri: url, headers });
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [url, mediaHeaders]);
+
+  const player = useVideoPlayer(source, (instance) => {
+    instance.loop = false;
+  });
+
+  useEffect(() => {
+    const subscription = player.addListener('statusChange', ({ status }) => {
+      if (status === 'error') setFailed(true);
+    });
+    return () => subscription.remove();
+  }, [player]);
+
+  if (failed) {
+    return (
+      <View style={styles.frame} accessibilityLiveRegion="polite">
+        <Text style={styles.message}>This sign clip could not be played. Check your connection and try again.</Text>
+      </View>
+    );
+  }
+
+  return (
+    <VideoView
+      player={player}
+      style={styles.frame}
+      nativeControls
+      contentFit="contain"
+      accessibilityLabel={`Sign clip: ${label}`}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  frame: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    borderRadius: radius.sm,
+    backgroundColor: colors.ink,
+    justifyContent: 'center',
+  },
+  message: { color: colors.onPrimary, fontSize: 13, padding: spacing.md, textAlign: 'center' },
+});

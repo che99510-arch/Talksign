@@ -22,6 +22,7 @@ ALLOWED_HOSTS = os.getenv(
 
 
 INSTALLED_APPS = [
+    'daphne',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -31,8 +32,15 @@ INSTALLED_APPS = [
     'corsheaders',
     'rest_framework',
     'rest_framework_simplejwt.token_blacklist',
-    'api',
+    'channels',
+    'accounts',
+    'chat',
+    'calls',
+    'ai_bridge',
+    'common',
 ]
+
+AUTH_USER_MODEL = 'accounts.User'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -64,7 +72,35 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'config.wsgi.application'
+ASGI_APPLICATION = 'config.asgi.application'
 
+REDIS_URL = os.getenv('REDIS_URL', '')
+if not DEBUG and not REDIS_URL:
+    raise RuntimeError('Set REDIS_URL before running with DJANGO_DEBUG=false.')
+
+if REDIS_URL:
+    CHANNEL_LAYERS = {
+        'default': {'BACKEND': 'channels_redis.core.RedisChannelLayer', 'CONFIG': {'hosts': [REDIS_URL]}},
+    }
+    CACHES = {
+        'default': {'BACKEND': 'django.core.cache.backends.redis.RedisCache', 'LOCATION': REDIS_URL},
+    }
+else:
+    CHANNEL_LAYERS = {
+        'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'},
+    }
+
+EXPO_PUSH_ENABLED = os.getenv('EXPO_PUSH_ENABLED', 'false').lower() == 'true'
+
+LIVEKIT_URL = os.getenv('LIVEKIT_URL', '')
+LIVEKIT_API_KEY = os.getenv('LIVEKIT_API_KEY', '')
+LIVEKIT_API_SECRET = os.getenv('LIVEKIT_API_SECRET', '')
+CALL_RING_TIMEOUT_SECONDS = int(os.getenv('CALL_RING_TIMEOUT_SECONDS', '45'))
+
+STT_PROVIDER = os.getenv('STT_PROVIDER', '')
+STT_MODEL_SIZE = os.getenv('STT_MODEL_SIZE', 'base')
+STT_DEVICE = os.getenv('STT_DEVICE', 'cpu')
+STT_COMPUTE_TYPE = os.getenv('STT_COMPUTE_TYPE', 'int8')
 
 DATABASES = {
     'default': {
@@ -102,6 +138,7 @@ USE_TZ = True
 STATIC_URL = 'static/'
 MEDIA_URL = 'media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+PRIVATE_MEDIA_ROOT = BASE_DIR / 'private_media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
@@ -129,9 +166,12 @@ REST_FRAMEWORK = {
         'user': '1200/hour',
         'auth_login': '10/minute',
         'auth_register': '5/hour',
-        'auth_otp_request': '5/minute',
-        'auth_otp_verify': '10/minute',
-        'auth_profile_setup': '20/hour',
+        'username_check': '30/minute',
+        'contact_search': '30/minute',
+        'message_send': '120/minute',
+        'call_start': '20/minute',
+        'ai_text_to_sign': '60/minute',
+        'ai_feedback': '30/hour',
     },
 }
 
@@ -150,11 +190,12 @@ LOGGING = {
         },
     },
     'loggers': {
-        'api.views': {
+        app: {
             'handlers': ['console'],
             'level': 'INFO',
             'propagate': False,
-        },
+        }
+        for app in ('accounts', 'chat', 'calls', 'ai_bridge', 'common')
     },
 }
 
