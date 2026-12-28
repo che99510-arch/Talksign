@@ -18,6 +18,7 @@ from common.throttling import WriteScopedThrottleMixin
 from .models import Conversation, Message, Participant
 from .serializers import (
     ConversationCreateSerializer,
+    GroupMembersSerializer,
     MessageCreateSerializer,
     conversation_payload,
     message_event_payload,
@@ -27,6 +28,10 @@ from .serializers import (
 logger = logging.getLogger(__name__)
 
 PEER_UNAVAILABLE = 'That person cannot be added to a conversation.'
+GROUP_ONLY = 'Only groups have members to manage.'
+GROUP_FULL = 'A group can have at most 21 members.'
+GROUP_MAX_MEMBERS = 21
+NOT_GROUP_CREATOR = 'Only the group creator can remove other members.'
 
 
 def member_conversations(user):
@@ -132,6 +137,68 @@ class ConversationListView(APIView):
             publish_conversation_changed(conversation)
         logger.info('chat.group created conversation=%s members=%s', conversation.pk, len(user_ids) + 1)
         return Response(conversation_payload(conversation, user, request), status=status.HTTP_201_CREATED)
+
+
+class ConversationDetailView(APIView):
+    def get(self, request, pk):
+        conversation = get_object_or_404(member_conversations(request.user), pk=pk)
+        return Response(conversation_payload(conversation, request.user, request))
+
+
+class ConversationMembersView(APIView):
+    def post(self, request, pk):
+        user = request.user
+        conversation = get_object_or_404(member_conversations(user), pk=pk)
+        if conversation.kind != Conversation.Kind.GROUP:
+            return Response({'detail': GROUP_ONLY}, status=status.HTTP_400_BAD_REQUEST)
+        serializer = GroupMembersSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        existing = set(conversation.participants.values_list('user_id', flat=True))
+        new_ids = set(serializer.validated_data['user_ids']) - existing
+        if len(existing) + len(new_ids) > GROUP_MAX_MEMBERS:
+            return Response({'user_ids': [GROUP_FULL]}, status=status.HTTP_400_BAD_REQUEST)
+        if new_ids and discoverable_profiles(new_ids, user) is None:
+            return Response({'user_ids': [PEER_UNAVAILABLE]}, status=status.HTTP_400_BAD_REQUEST)
+
+        if new_ids:
+            with transaction.atomic():
+                Participant.objects.bulk_create(
+                    [Participant(conversation=conversation, user_id=uid) for uid in new_ids],
+                    ignore_conflicts=True,
+                )
+                conversation.save(update_fields=['updated_at'])
+                publish_conversation_changed(conversation)
+            logger.info('chat.group members added conversation=%s count=%s', conversation.pk, len(new_ids))
+        return Response(conversation_payload(conversation, user, request))
+
+
+class ConversationMemberView(APIView):
+    def delete(self, request, pk, user_id):
+        user = request.user
+        conversation = get_object_or_404(member_conversations(user), pk=pk)
+        conversation_id = conversation.pk
+        if conversation.kind != Conversation.Kind.GROUP:
+            return Response({'detail': GROUP_ONLY}, status=status.HTTP_400_BAD_REQUEST)
+        participant = get_object_or_404(conversation.participants, user_id=user_id)
+
+        leaving = user_id == user.pk
+        if not leaving and conversation.created_by_id != user.pk:
+            return Response({'detail': NOT_GROUP_CREATOR}, status=status.HTTP_403_FORBIDDEN)
+
+        with transaction.atomic():
+            participant.delete()
+            remaining = list(conversation.participants.order_by('joined_at', 'pk'))
+            if remaining:
+                if conversation.created_by_id in (None, user_id):
+                    conversation.created_by = remaining[0].user
+                conversation.save(update_fields=['created_by', 'updated_at'])
+                publish_conversation_changed(conversation)
+            else:
+                conversation.delete()
+            publish_user(user_id, 'conversation.updated', {'conversation_id': conversation_id})
+        logger.info('chat.group member removed conversation=%s leaving=%s', conversation_id, leaving)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class MessageListView(WriteScopedThrottleMixin, APIView):

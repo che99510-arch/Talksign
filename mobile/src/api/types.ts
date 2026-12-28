@@ -114,11 +114,14 @@ export type ChatMessage = {
   created_at: string;
 };
 
+export type GroupMember = ProfileSummary & { is_admin: boolean };
+
 export type Conversation = {
   id: number;
   kind: 'direct' | 'group';
   title: string;
   participants: ProfileSummary[];
+  members: GroupMember[];
   unread_count: number;
   last_message: ChatMessage | null;
   updated_at: string;

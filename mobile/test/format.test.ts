@@ -40,6 +40,7 @@ function conversation(overrides: Partial<Conversation> & { id: number }): Conver
     kind: 'direct',
     title: '',
     participants: [{ id: 2, display_name: 'Amadou', username: null, comm_mode: 'deaf', profile_picture_url: null, online: false }],
+    members: [],
     unread_count: 0,
     last_message: null,
     updated_at: NOW.toISOString(),

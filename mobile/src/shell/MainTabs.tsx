@@ -95,6 +95,7 @@ export function MainTabs() {
                 conversation={openConversation}
                 currentUserId={profile.id}
                 onBack={() => setOpenConversation(null)}
+                onChanged={setOpenConversation}
               />
             </View>
           ) : null}

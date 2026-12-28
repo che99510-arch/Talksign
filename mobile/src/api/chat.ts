@@ -19,6 +19,15 @@ export function createChatApi(client: ApiClient) {
         method: 'POST',
         body: { kind: 'group', title, user_ids: userIds },
       }),
+    getConversation: (conversationId: number) =>
+      client.request<Conversation>(`/api/chat/conversations/${conversationId}/`),
+    addMembers: (conversationId: number, userIds: number[]) =>
+      client.request<Conversation>(`/api/chat/conversations/${conversationId}/members/`, {
+        method: 'POST',
+        body: { user_ids: userIds },
+      }),
+    removeMember: (conversationId: number, userId: number) =>
+      client.request<void>(`/api/chat/conversations/${conversationId}/members/${userId}/`, { method: 'DELETE' }),
     listMessages: (conversationId: number, before?: number) => {
       const query = before ? `?before=${before}` : '';
       return client.request<MessagePage>(`/api/chat/conversations/${conversationId}/messages/${query}`);

@@ -289,3 +289,97 @@ class MessageSearchTests(ChatTestBase):
         self.send_text(conversation_id, 'secret plans')
         self.sign_in(self.carol)
         self.assertEqual(self.client.get(self.search_url(conversation_id), {'q': 'secret'}).status_code, 404)
+
+
+class GroupMemberTests(ChatTestBase):
+    def setUp(self):
+        super().setUp()
+        res = self.client.post(
+            CONVERSATIONS,
+            {'kind': 'group', 'title': 'Team', 'user_ids': [self.bob.pk, self.dave.pk]},
+            format='json',
+        )
+        self.assertEqual(res.status_code, 201)
+        self.group_id = res.json()['id']
+
+    def detail_url(self):
+        return f'{CONVERSATIONS}{self.group_id}/'
+
+    def members_url(self):
+        return f'{CONVERSATIONS}{self.group_id}/members/'
+
+    def member_url(self, user):
+        return f'{CONVERSATIONS}{self.group_id}/members/{user.pk}/'
+
+    def member_ids(self):
+        return {m['id'] for m in self.client.get(self.detail_url()).json()['members']}
+
+    def test_members_show_who_is_the_admin(self):
+        res = self.client.get(self.detail_url())
+        self.assertEqual(res.status_code, 200)
+        admins = {m['id']: m['is_admin'] for m in res.json()['members']}
+        self.assertEqual(admins, {self.alice.pk: True, self.bob.pk: False, self.dave.pk: False})
+
+    def test_non_member_cannot_read_the_group(self):
+        self.sign_in(self.carol)
+        self.assertEqual(self.client.get(self.detail_url()).status_code, 404)
+
+    def test_any_member_can_add_a_discoverable_person(self):
+        erin = self.make_user('erin')
+        self.sign_in(self.bob)
+        res = self.client.post(self.members_url(), {'user_ids': [erin.pk]}, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertIn(erin.pk, {m['id'] for m in res.json()['members']})
+        self.assertTrue(Participant.objects.filter(conversation_id=self.group_id, user=erin).exists())
+
+    def test_adding_rejects_hidden_people_and_ignores_existing_members(self):
+        hidden = self.client.post(self.members_url(), {'user_ids': [self.carol.pk]}, format='json')
+        self.assertEqual(hidden.status_code, 400)
+        again = self.client.post(self.members_url(), {'user_ids': [self.dave.pk]}, format='json')
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(Participant.objects.filter(conversation_id=self.group_id).count(), 3)
+
+    def test_direct_conversations_have_no_members_to_manage(self):
+        direct = self.direct_with(self.bob)
+        res = self.client.post(f'{CONVERSATIONS}{direct}/members/', {'user_ids': [self.dave.pk]}, format='json')
+        self.assertEqual(res.status_code, 400)
+
+    def test_group_size_is_capped(self):
+        extra = [self.make_user(f'extra{i}').pk for i in range(19)]
+        res = self.client.post(self.members_url(), {'user_ids': extra}, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(Participant.objects.filter(conversation_id=self.group_id).count(), 3)
+
+    def test_creator_removes_a_member_who_loses_access(self):
+        res = self.client.delete(self.member_url(self.dave))
+        self.assertEqual(res.status_code, 204)
+        self.assertEqual(self.member_ids(), {self.alice.pk, self.bob.pk})
+
+        self.sign_in(self.dave)
+        self.assertEqual(self.client.get(self.detail_url()).status_code, 404)
+        listed = self.client.get(CONVERSATIONS).json()['results']
+        self.assertNotIn(self.group_id, [c['id'] for c in listed])
+
+    def test_only_the_creator_can_remove_others(self):
+        self.sign_in(self.bob)
+        res = self.client.delete(self.member_url(self.dave))
+        self.assertEqual(res.status_code, 403)
+        self.assertTrue(Participant.objects.filter(conversation_id=self.group_id, user=self.dave).exists())
+
+    def test_member_can_leave_and_the_group_continues(self):
+        self.sign_in(self.bob)
+        self.assertEqual(self.client.delete(self.member_url(self.bob)).status_code, 204)
+        self.assertEqual(self.client.get(self.detail_url()).status_code, 404)
+
+        self.sign_in(self.alice)
+        self.assertEqual(self.member_ids(), {self.alice.pk, self.dave.pk})
+
+    def test_when_the_creator_leaves_the_earliest_member_becomes_admin(self):
+        self.assertEqual(self.client.delete(self.member_url(self.alice)).status_code, 204)
+        self.assertEqual(Conversation.objects.get(pk=self.group_id).created_by, self.bob)
+
+    def test_the_group_is_deleted_when_its_last_member_leaves(self):
+        for user in (self.alice, self.bob, self.dave):
+            self.sign_in(user)
+            self.assertEqual(self.client.delete(self.member_url(user)).status_code, 204)
+        self.assertFalse(Conversation.objects.filter(pk=self.group_id).exists())

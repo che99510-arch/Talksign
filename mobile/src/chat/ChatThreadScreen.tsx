@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, Check, CheckCheck, ChevronLeft, MessageSquare, Mic, Phone, Plus, Search, Send, Users, Video, Volume2 } from 'lucide-react-native';
 
-import { errorMessage } from '../api/client';
+import { ApiError, errorMessage } from '../api/client';
 import { useCalls } from '../calls/CallsProvider';
 import type { ChatMessage, Conversation } from '../api/types';
 import { Avatar } from '../components/Avatar';
@@ -24,6 +24,7 @@ import { useNotice } from '../components/useNotice';
 import { readAccessibility } from '../settings/accessibility';
 import { DEFAULT_VOICE_NOTICE } from '../speech/language';
 import { speakText } from '../speech/speak';
+import { useInboxEvents } from '../realtime/InboxProvider';
 import { useSession } from '../session/SessionProvider';
 import { type Palette, type Typography, radius, spacing } from '../theme';
 import { useTheme, useThemedStyles } from '../ThemeProvider';
@@ -39,6 +40,7 @@ import {
   type ThreadRow,
 } from './format';
 import { useRealtime, type RealtimeEvent } from './useRealtime';
+import { GroupInfoScreen } from './GroupInfoScreen';
 import { MessageSearch } from './MessageSearch';
 import { PhrasePicker } from './PhrasePicker';
 import { SignVideoRecorder } from './SignVideoRecorder';
@@ -57,10 +59,12 @@ export function ChatThreadScreen({
   conversation,
   currentUserId,
   onBack,
+  onChanged,
 }: {
   conversation: Conversation;
   currentUserId: number;
   onBack: () => void;
+  onChanged: (conversation: Conversation | null) => void;
 }) {
   const { colors, styles } = useThemedStyles(createStyles);
   const { chat, api, profile } = useSession();
@@ -83,6 +87,7 @@ export function ChatThreadScreen({
   const [phrasesOpen, setPhrasesOpen] = useState(false);
   const [phraseSending, setPhraseSending] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [pendingJump, setPendingJump] = useState<number | null>(null);
   const listRef = useRef<FlatList<ThreadRow>>(null);
   const aacPhrases = readAccessibility(profile?.accessibility_settings).aacPhrases;
@@ -125,6 +130,15 @@ export function ChatThreadScreen({
     return () => clearTimeout(timer);
   }, [indicators.signing]);
 
+  useInboxEvents({
+    onEvent: (event) => {
+      if (event.type !== 'conversation.updated') return;
+      if ((event.data as { conversation_id?: number }).conversation_id !== conversationId) return;
+      chat.getConversation(conversationId).then(onChanged).catch((caught: unknown) => {
+        if (caught instanceof ApiError && caught.status === 404) onChanged(null);
+      });
+    },
+  });
   const { send: sendRealtime } = useRealtime(`/ws/chat/${conversationId}/`, {
     onEvent: (event: RealtimeEvent) => {
       if (event.type === 'message.created') {
@@ -351,25 +365,44 @@ export function ChatThreadScreen({
           ? 'Online'
           : modeLabel(peer?.comm_mode ?? null);
 
+  if (infoOpen && isGroup) {
+    return (
+      <GroupInfoScreen
+        conversation={conversation}
+        currentUserId={currentUserId}
+        onBack={() => setInfoOpen(false)}
+        onChanged={onChanged}
+      />
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} hitSlop={12}>
           <ChevronLeft size={26} color={colors.primary} />
         </Pressable>
-        {isGroup ? (
-          <Avatar name={title} size={40} icon={<Users size={20} color={colors.muted} />} />
-        ) : (
-          <Avatar name={title} uri={peer?.profile_picture_url} size={40} online={peerOnline} />
-        )}
-        <View style={styles.headerText}>
-          <Text style={styles.headerTitle} numberOfLines={1}>
-            {title}
-          </Text>
-          <Text style={[styles.status, (indicators.signing || indicators.typing) && styles.statusLive]} numberOfLines={1}>
-            {status}
-          </Text>
-        </View>
+        <Pressable
+          accessibilityRole={isGroup ? 'button' : undefined}
+          accessibilityLabel={isGroup ? 'Group info' : undefined}
+          disabled={!isGroup}
+          onPress={() => setInfoOpen(true)}
+          style={styles.headerIdentity}
+        >
+          {isGroup ? (
+            <Avatar name={title} size={40} icon={<Users size={20} color={colors.muted} />} />
+          ) : (
+            <Avatar name={title} uri={peer?.profile_picture_url} size={40} online={peerOnline} />
+          )}
+          <View style={styles.headerText}>
+            <Text style={styles.headerTitle} numberOfLines={1}>
+              {title}
+            </Text>
+            <Text style={[styles.status, (indicators.signing || indicators.typing) && styles.statusLive]} numberOfLines={1}>
+              {status}
+            </Text>
+          </View>
+        </Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel="Search messages" onPress={() => setSearchOpen(true)} hitSlop={8}>
           <Search size={22} color={colors.primary} />
         </Pressable>
@@ -600,6 +633,7 @@ const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  headerIdentity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   headerText: { flex: 1, gap: 2 },
   headerTitle: { fontSize: 17, fontWeight: '700', color: colors.ink },
   status: { fontSize: 13, color: colors.muted },

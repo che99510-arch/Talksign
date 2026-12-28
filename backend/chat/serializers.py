@@ -15,14 +15,22 @@ MEDIA_CAPTION_MAX = 500
 
 
 def conversation_payload(conversation, user, request, unread_count=0, last_message=None):
+    members = sorted(conversation.participants.all(), key=lambda p: (p.joined_at, p.pk))
     return {
         'id': conversation.pk,
         'kind': conversation.kind,
         'title': conversation.title,
         'participants': [
             profile_summary(participant.user.profile, request)
-            for participant in conversation.participants.all()
+            for participant in members
             if participant.user_id != user.pk
+        ],
+        'members': [
+            {
+                **profile_summary(participant.user.profile, request),
+                'is_admin': participant.user_id == conversation.created_by_id,
+            }
+            for participant in members
         ],
         'unread_count': unread_count,
         'last_message': message_payload(last_message, user, request) if last_message else None,
@@ -86,6 +94,10 @@ class ConversationCreateSerializer(serializers.Serializer):
                 raise serializers.ValidationError({'title': ['Give the group a name.']})
             attrs['title'] = attrs['title'].strip()
         return attrs
+
+
+class GroupMembersSerializer(serializers.Serializer):
+    user_ids = serializers.ListField(child=serializers.IntegerField(), min_length=1, max_length=20)
 
 
 class MessageCreateSerializer(serializers.Serializer):
