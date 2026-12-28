@@ -10,7 +10,15 @@ import { useSession } from '../session/SessionProvider';
 import { colors, radius, spacing, type } from '../theme';
 import { formatClock, messagePreview } from './format';
 
-export function MessageSearch({ conversationId, onClose }: { conversationId: number; onClose: () => void }) {
+export function MessageSearch({
+  conversationId,
+  onClose,
+  onJump,
+}: {
+  conversationId: number;
+  onClose: () => void;
+  onJump: (messageId: number) => void;
+}) {
   const { chat } = useSession();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<ChatMessage[] | null>(null);
@@ -66,12 +74,17 @@ export function MessageSearch({ conversationId, onClose }: { conversationId: num
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.list}
           renderItem={({ item }) => (
-            <View style={styles.result}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Shows this message in the chat"
+              onPress={() => onJump(item.id)}
+              style={({ pressed }) => [styles.result, pressed && styles.resultPressed]}
+            >
               <Text style={styles.resultBody}>{messagePreview(item)}</Text>
               <Text style={styles.resultMeta}>
                 {item.mine ? 'You' : 'Them'} • {formatClock(item.created_at)}
               </Text>
-            </View>
+            </Pressable>
           )}
         />
       </SafeAreaView>
@@ -112,6 +125,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.xs,
   },
+  resultPressed: { backgroundColor: colors.selectedSurface },
   resultBody: { ...type.body, color: colors.ink },
   resultMeta: type.caption,
 });

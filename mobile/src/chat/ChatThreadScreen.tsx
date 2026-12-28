@@ -81,6 +81,8 @@ export function ChatThreadScreen({
   const [phrasesOpen, setPhrasesOpen] = useState(false);
   const [phraseSending, setPhraseSending] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [pendingJump, setPendingJump] = useState<number | null>(null);
+  const listRef = useRef<FlatList<ThreadRow>>(null);
   const aacPhrases = readAccessibility(profile?.accessibility_settings).aacPhrases;
   const typingActive = useRef(false);
   const lastTypingSent = useRef(0);
@@ -184,6 +186,33 @@ export function ChatThreadScreen({
     } finally {
       setLoadingOlder(false);
     }
+  }
+
+  async function jumpToMessage(messageId: number) {
+    if (!messages.some((message) => message.id === messageId)) {
+      const older: ChatMessage[] = [];
+      let cursor = nextBefore;
+      setLoadingOlder(true);
+      try {
+        while (cursor && !older.some((message) => message.id === messageId)) {
+          const page = await chat.listMessages(conversationId, cursor);
+          older.push(...page.results);
+          cursor = page.next_before;
+        }
+      } catch (caught) {
+        setError(errorMessage(caught));
+        setLoadingOlder(false);
+        return;
+      }
+      setMessages((current) => mergeMessages(current, older.slice().reverse()));
+      setNextBefore(cursor);
+      setLoadingOlder(false);
+      if (!older.some((message) => message.id === messageId)) {
+        setNotice('That message is no longer in this chat.');
+        return;
+      }
+    }
+    setPendingJump(messageId);
   }
 
   async function send() {
@@ -302,6 +331,14 @@ export function ChatThreadScreen({
 
   const now = new Date();
   const rows = threadRows(messages, now);
+
+  useEffect(() => {
+    if (pendingJump === null) return;
+    const index = rows.findIndex((row) => row.kind === 'message' && row.message.id === pendingJump);
+    if (index < 0) return;
+    listRef.current?.scrollToIndex({ index, viewPosition: 0.5, animated: true });
+    setPendingJump(null);
+  }, [pendingJump, rows]);
   const status = indicators.signing
     ? 'Signing...'
     : indicators.typing
@@ -344,8 +381,12 @@ export function ChatThreadScreen({
 
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <FlatList
+          ref={listRef}
           inverted
           data={rows}
+          onScrollToIndexFailed={(info) =>
+            listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true })
+          }
           keyExtractor={(row) => row.key}
           renderItem={({ item }) => (
             <ThreadItem row={item} peerLastRead={peerLastRead} onComingSoon={comingSoon} onDelete={confirmDeleteMessage} />
@@ -431,7 +472,16 @@ export function ChatThreadScreen({
         onPick={sendPhrase}
         onClose={() => setPhrasesOpen(false)}
       />
-      {searchOpen ? <MessageSearch conversationId={conversationId} onClose={() => setSearchOpen(false)} /> : null}
+      {searchOpen ? (
+        <MessageSearch
+          conversationId={conversationId}
+          onClose={() => setSearchOpen(false)}
+          onJump={(messageId) => {
+            setSearchOpen(false);
+            void jumpToMessage(messageId);
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
