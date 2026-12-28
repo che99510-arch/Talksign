@@ -7,9 +7,11 @@ import { OfflineScreen } from './screens/OfflineScreen';
 import { WelcomeScreen } from './screens/WelcomeScreen';
 import { useSession } from './session/SessionProvider';
 import { MainTabs } from './shell/MainTabs';
-import { colors } from './theme';
+import { type Palette, type Typography } from './theme';
+import { useThemedStyles } from './ThemeProvider';
 
 export function Root() {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { status, retry } = useSession();
 
   if (status === 'loading') {
@@ -46,6 +48,6 @@ function AuthFlow() {
   return <AuthScreen mode={mode} onModeChange={setMode} onBack={() => setShowAuth(false)} />;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   splash: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
 });

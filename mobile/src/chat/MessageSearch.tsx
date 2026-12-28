@@ -7,7 +7,8 @@ import { errorMessage } from '../api/client';
 import type { ChatMessage } from '../api/types';
 import { ErrorText } from '../components/ui';
 import { useSession } from '../session/SessionProvider';
-import { colors, radius, spacing, type } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 import { formatClock, messagePreview } from './format';
 
 export function MessageSearch({
@@ -19,6 +20,7 @@ export function MessageSearch({
   onClose: () => void;
   onJump: (messageId: number) => void;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { chat } = useSession();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<ChatMessage[] | null>(null);
@@ -92,7 +94,7 @@ export function MessageSearch({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   header: {
     flexDirection: 'row',

@@ -9,7 +9,8 @@ import { Avatar } from '../components/Avatar';
 import { Chip, ErrorText } from '../components/ui';
 import { useNotice } from '../components/useNotice';
 import { listTime } from '../chat/format';
-import { colors, radius, spacing, type } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 import { useCalls } from './CallsProvider';
 import { formatTimer, historyLabel, isMissed, visibleHistory, type HistoryFilter } from './format';
 
@@ -19,6 +20,7 @@ const FILTERS: { key: HistoryFilter; label: string }[] = [
 ];
 
 export function CallsScreen() {
+  const { colors, type, styles } = useThemedStyles(createStyles);
   const { history, historyError, placeCall } = useCalls();
   const [filter, setFilter] = useState<HistoryFilter>('all');
   const [dialing, setDialing] = useState<string | null>(null);
@@ -84,6 +86,7 @@ function CallRow({
   dialing: string | null;
   onDial: (media: CallMedia) => void;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const name = call.peer.display_name;
   const missed = isMissed(call);
   const Icon = missed ? PhoneMissed : call.direction === 'incoming' ? PhoneIncoming : PhoneOutgoing;
@@ -128,7 +131,7 @@ function CallRow({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.surface },
   header: { paddingHorizontal: spacing.xl, paddingTop: spacing.md },
   chips: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.xl, paddingVertical: spacing.lg },

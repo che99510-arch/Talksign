@@ -6,7 +6,8 @@ import { Send, Square, X } from 'lucide-react-native';
 
 import { errorMessage } from '../api/client';
 import { ErrorText, PrimaryButton, TextButton } from '../components/ui';
-import { colors, radius, spacing } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 import { formatDuration } from './format';
 import { SIGN_CAPTION_MAX, SIGN_VIDEO_MAX_MS, SIGN_VIDEO_MIN_MS, type SignVideoDraft } from './signVideo';
 
@@ -19,6 +20,7 @@ export function SignVideoRecorder({
   onClose: () => void;
   onSend: (clip: SignVideoDraft) => Promise<void>;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
   const startedAt = useRef(0);
@@ -161,6 +163,7 @@ export function SignVideoRecorder({
 }
 
 function ClipPreview({ uri }: { uri: string }) {
+  const { styles } = useThemedStyles(createStyles);
   const player = useVideoPlayer({ uri }, (instance) => {
     instance.loop = true;
     instance.play();
@@ -168,7 +171,7 @@ function ClipPreview({ uri }: { uri: string }) {
   return <VideoView player={player} style={styles.camera} nativeControls contentFit="contain" accessibilityLabel="Recorded sign clip" />;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.ink },
   topBar: {
     flexDirection: 'row',

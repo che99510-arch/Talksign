@@ -3,9 +3,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WifiOff } from 'lucide-react-native';
 
 import { PrimaryButton } from '../components/ui';
-import { colors, radius, spacing, type } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 
 export function OfflineScreen({ onRetry }: { onRetry: () => void }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.body}>
@@ -24,7 +26,7 @@ export function OfflineScreen({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   body: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.xl },
   banner: {

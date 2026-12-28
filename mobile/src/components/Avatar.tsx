@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
-import { colors } from '../theme';
+import { type Palette, type Typography } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 
 export function Avatar({
   name,
@@ -16,6 +17,7 @@ export function Avatar({
   icon?: ReactNode;
   online?: boolean;
 }) {
+  const { styles } = useThemedStyles(createStyles);
   const shape = { width: size, height: size, borderRadius: size / 2 };
   const dot = Math.max(10, Math.round(size * 0.28));
   return (
@@ -48,7 +50,7 @@ function initialsOf(name: string): string {
   return letters.toUpperCase() || '?';
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   fallback: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.selectedSurface },
   initials: { fontWeight: '700', color: colors.primary },
   dot: {

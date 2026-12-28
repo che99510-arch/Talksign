@@ -13,7 +13,8 @@ import { subscribeToNotificationTargets } from '../notifications/push';
 import { InboxProvider } from '../realtime/InboxProvider';
 import { useSession } from '../session/SessionProvider';
 import { SettingsScreen } from '../settings/SettingsScreen';
-import { colors } from '../theme';
+import { type Palette, type Typography } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 
 type TabKey = 'chats' | 'calls' | 'profile';
 
@@ -24,6 +25,7 @@ const TABS: { key: TabKey; label: string; Icon: LucideIcon }[] = [
 ];
 
 export function MainTabs() {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { profile, chat } = useSession();
   const [tab, setTab] = useState<TabKey>('chats');
   const [openConversation, setOpenConversation] = useState<Conversation | null>(null);
@@ -103,7 +105,7 @@ export function MainTabs() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   flex: { flex: 1 },
   safe: { flex: 1, backgroundColor: colors.canvas },
   body: { flex: 1 },

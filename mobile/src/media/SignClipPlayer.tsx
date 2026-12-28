@@ -4,13 +4,15 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 
 import { readAccessibility } from '../settings/accessibility';
 import { useSession } from '../session/SessionProvider';
-import { colors, radius, spacing } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 
 type Source = { uri: string; headers: Record<string, string> };
 
 const autoPlayed = new Set<string>();
 
 export function SignClipPlayer({ url, label, autoPlay = false }: { url: string; label: string; autoPlay?: boolean }) {
+  const { styles } = useThemedStyles(createStyles);
   const { mediaHeaders, profile } = useSession();
   const playAutomatically = autoPlay && readAccessibility(profile?.accessibility_settings).autoPlaySignClips;
   const [source, setSource] = useState<Source | null>(null);
@@ -67,7 +69,7 @@ export function SignClipPlayer({ url, label, autoPlay = false }: { url: string; 
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   frame: {
     width: '100%',
     aspectRatio: 16 / 9,

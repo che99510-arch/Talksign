@@ -9,7 +9,8 @@ import { ErrorText, PrimaryButton, TextButton } from '../components/ui';
 import { SignClipPlayer } from '../media/SignClipPlayer';
 import { buildSignFeedback } from '../sign/feedback';
 import { useSession } from '../session/SessionProvider';
-import { colors, radius, spacing, type } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 import { formatTimer } from './format';
 
 const MAX_PHRASE = 500;
@@ -19,6 +20,7 @@ type Translation = { phrase: string; result: TextToSignResult };
 type FeedbackStatus = { state: 'idle' } | { state: 'sending' } | { state: 'saved' } | { state: 'failed'; message: string };
 
 export function SignInterpreterDrawer({ onClose }: { onClose: () => void }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { ai } = useSession();
   const [text, setText] = useState('');
   const [translation, setTranslation] = useState<Translation | null>(null);
@@ -126,7 +128,7 @@ export function SignInterpreterDrawer({ onClose }: { onClose: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   drawer: {
     marginTop: spacing.md,
     borderRadius: radius.lg,

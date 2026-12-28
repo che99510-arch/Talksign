@@ -3,9 +3,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowRight } from 'lucide-react-native';
 
 import { PageDots, PrimaryButton, TextButton } from '../components/ui';
-import { colors, spacing, type } from '../theme';
+import { type Palette, type Typography, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 
 export function WelcomeScreen({ onGetStarted, onLogin }: { onGetStarted: () => void; onLogin: () => void }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.hero}>
@@ -41,7 +43,7 @@ export function WelcomeScreen({ onGetStarted, onLogin }: { onGetStarted: () => v
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.surface, paddingHorizontal: spacing.xl },
   hero: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: spacing.lg },
   logo: { width: 220, aspectRatio: 280 / 65 },

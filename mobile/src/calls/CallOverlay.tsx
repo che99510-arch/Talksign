@@ -5,7 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '../api/client';
 import type { CallRecord } from '../api/types';
 import { Avatar } from '../components/Avatar';
-import { colors, radius, spacing, type } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 import { CallScreen } from './CallScreen';
 import { useCalls } from './CallsProvider';
 
@@ -23,6 +24,7 @@ export function CallOverlay() {
 }
 
 function IncomingBanner({ call }: { call: CallRecord }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { answer, decline } = useCalls();
   const [busy, setBusy] = useState<'answer' | 'decline' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -79,7 +81,7 @@ function IncomingBanner({ call }: { call: CallRecord }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'flex-start', zIndex: 10 },
   banner: {
     flexDirection: 'row',

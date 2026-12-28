@@ -26,6 +26,7 @@ test('missing settings fall back to defaults', () => {
     aacPhrases: DEFAULT_AAC_PHRASES,
     autoSpeakTypedMessages: false,
     autoPlaySignClips: true,
+    highContrast: false,
   });
 });
 
@@ -58,4 +59,9 @@ test('the accessibility patch keeps settings it does not change', () => {
 test('incoming sign clips auto-play unless the setting is turned off', () => {
   assert.equal(readAccessibility(undefined).autoPlaySignClips, true);
   assert.equal(readAccessibility({ auto_play_sign_clips: false }).autoPlaySignClips, false);
+});
+
+test('high contrast is off by default and follows the saved setting', () => {
+  assert.equal(readAccessibility(undefined).highContrast, false);
+  assert.equal(readAccessibility({ high_contrast: true }).highContrast, true);
 });

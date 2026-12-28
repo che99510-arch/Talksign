@@ -7,29 +7,30 @@ import { errorMessage } from '../api/client';
 import type { CommMode, PreferredLanguage, SignSystem } from '../api/types';
 import { Chip, ErrorText, PrimaryButton, ProgressBar, StepHeader, TextButton } from '../components/ui';
 import { useSession } from '../session/SessionProvider';
-import { colors, radius, spacing, type } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 
-const MODES: { value: CommMode; title: string; description: string; Icon: LucideIcon; tint: string }[] = [
+const MODES: { value: CommMode; title: string; description: string; Icon: LucideIcon; tint: 'primary' | 'secondary' }[] = [
   {
     value: 'deaf',
     title: 'Deaf / Sign Language',
     description: 'Prioritizes camera sign-to-text, video sign clips, and live captions.',
     Icon: Hand,
-    tint: colors.primary,
+    tint: 'primary',
   },
   {
     value: 'non_speaking',
     title: 'Non-Speaking (AAC)',
     description: 'Prioritizes quick-phrase soundboard and text-to-speech voice output.',
     Icon: AudioLines,
-    tint: colors.secondary,
+    tint: 'secondary',
   },
   {
     value: 'hearing',
     title: 'Hearing & Speaking',
     description: 'Standard voice and text with sign interpretation and caption overlays.',
     Icon: Headphones,
-    tint: colors.primary,
+    tint: 'primary',
   },
 ];
 
@@ -44,6 +45,7 @@ const SIGN_SYSTEMS: { value: SignSystem; label: string }[] = [
 ];
 
 export function CommunicationProfileScreen() {
+  const { colors, type, styles } = useThemedStyles(createStyles);
   const { signOut, updateProfile } = useSession();
   const [commMode, setCommMode] = useState<CommMode | null>(null);
   const [language, setLanguage] = useState<PreferredLanguage>('en');
@@ -102,7 +104,8 @@ export function CommunicationProfileScreen() {
         </Text>
 
         <View style={styles.modes} accessibilityRole="radiogroup">
-          {MODES.map(({ value, title, description, Icon, tint }) => {
+          {MODES.map(({ value, title, description, Icon, tint: tintKey }) => {
+            const tint = colors[tintKey];
             const selected = commMode === value;
             return (
               <Pressable
@@ -175,7 +178,7 @@ export function CommunicationProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: spacing.xl, gap: spacing.lg },
   subtitle: { ...type.body },

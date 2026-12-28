@@ -9,7 +9,8 @@ import type { CommMode, PreferredLanguage, Profile, ProfilePatch, SignSystem } f
 import { Chip, ErrorText, Field, PrimaryButton, TextButton } from '../components/ui';
 import { useNotice } from '../components/useNotice';
 import { useSession } from '../session/SessionProvider';
-import { colors, radius, spacing, type } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 import { legalPageUrl } from './legal';
 import {
   accessibilityPatch,
@@ -40,6 +41,7 @@ const SIGN_SYSTEMS: { value: SignSystem; label: string }[] = [
 ];
 
 export function SettingsScreen({ profile }: { profile: Profile }) {
+  const { colors, type, styles } = useThemedStyles(createStyles);
   const { api, updateProfile, signOut } = useSession();
   const current = readAccessibility(profile.accessibility_settings);
   const savedPhrases = current.aacPhrases;
@@ -204,9 +206,21 @@ export function SettingsScreen({ profile }: { profile: Profile }) {
               trackColor={{ true: colors.primary, false: colors.track }}
             />
           </View>
-          <Text style={styles.hint}>
-            Coming in a later update: high-contrast theme.
-          </Text>
+          <View style={styles.switchRow}>
+            <View style={styles.switchText}>
+              <Text style={styles.label}>High-contrast colors</Text>
+              <Text style={styles.hint}>Darker text, borders, and buttons for easier reading.</Text>
+            </View>
+            <Switch
+              value={current.highContrast}
+              disabled={busy}
+              onValueChange={(value) =>
+                save(accessibilityPatch(profile.accessibility_settings, { high_contrast: value }))
+              }
+              accessibilityLabel="High-contrast colors"
+              trackColor={{ true: colors.primary, false: colors.track }}
+            />
+          </View>
         </Section>
 
         <Section title="AAC quick phrases">
@@ -289,6 +303,7 @@ export function SettingsScreen({ profile }: { profile: Profile }) {
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const { styles } = useThemedStyles(createStyles);
   return (
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -310,6 +325,7 @@ function OptionGroup<T extends string>({
   disabled: boolean;
   onSelect: (value: T) => void;
 }) {
+  const { styles } = useThemedStyles(createStyles);
   return (
     <View style={styles.group}>
       <Text style={styles.label}>{label}</Text>
@@ -329,7 +345,7 @@ function OptionGroup<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   content: { padding: spacing.xl, gap: spacing.lg, paddingBottom: 96 },
   notice: { ...type.caption, color: colors.online, fontWeight: '600' },

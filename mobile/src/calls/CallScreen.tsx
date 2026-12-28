@@ -21,7 +21,8 @@ import { ErrorText, PrimaryButton } from '../components/ui';
 import { useNotice } from '../components/useNotice';
 import { useSession } from '../session/SessionProvider';
 import { readAccessibility } from '../settings/accessibility';
-import { colors, radius, spacing, type } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 import { AudioPanels } from './AudioPanels';
 import { callStatusLine } from './format';
 import { useCalls } from './CallsProvider';
@@ -31,6 +32,7 @@ import type { CaptionSource } from './useCaptions';
 import { VideoSurface } from './VideoSurface';
 
 export function CallScreen({ call, onClose }: { call: CallRecord; onClose: () => void }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { calls: callApi, profile } = useSession();
   const { hangUp } = useCalls();
   const now = useNow(call.status === 'active');
@@ -246,6 +248,7 @@ function ControlButton({
   disabled: boolean;
   onPress: () => void;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -271,7 +274,7 @@ function useNow(enabled: boolean): Date {
   return now;
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.ink },
   content: { padding: spacing.xl, gap: spacing.lg, paddingBottom: spacing.xxl },
   header: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.lg },

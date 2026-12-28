@@ -2,7 +2,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 
-import { colors, radius, spacing, type } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 
 type Props = {
   visible: boolean;
@@ -13,6 +14,7 @@ type Props = {
 };
 
 export function PhrasePicker({ visible, phrases, sending, onPick, onClose }: Props) {
+  const { colors, styles } = useThemedStyles(createStyles);
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
@@ -46,7 +48,7 @@ export function PhrasePicker({ visible, phrases, sending, onPick, onClose }: Pro
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   header: {
     flexDirection: 'row',

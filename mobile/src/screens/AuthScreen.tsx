@@ -18,7 +18,8 @@ import {
 import { errorMessage } from '../api/client';
 import { ErrorText, Field, PrimaryButton } from '../components/ui';
 import { useSession } from '../session/SessionProvider';
-import { colors, radius, spacing, type } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 
 export type AuthMode = 'login' | 'signup';
 
@@ -31,6 +32,7 @@ export function AuthScreen({
   onModeChange: (mode: AuthMode) => void;
   onBack: () => void;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { api, signIn } = useSession();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -184,6 +186,7 @@ export function AuthScreen({
 }
 
 function Segment({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const { styles } = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityRole="tab"
@@ -198,6 +201,7 @@ function Segment({ label, selected, onPress }: { label: string; selected: boolea
 }
 
 function UnavailableButton({ label, icon, textOnly = false }: { label: string; icon?: ReactNode; textOnly?: boolean }) {
+  const { styles } = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -216,6 +220,7 @@ function UnavailableButton({ label, icon, textOnly = false }: { label: string; i
 }
 
 function LegendItem({ Icon, label }: { Icon: LucideIcon; label: string }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   return (
     <View style={styles.legendItem}>
       <Icon size={14} color={colors.muted} />
@@ -224,7 +229,7 @@ function LegendItem({ Icon, label }: { Icon: LucideIcon; label: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingVertical: spacing.lg, gap: spacing.lg },
   header: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.md },

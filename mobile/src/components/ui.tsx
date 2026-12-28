@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { Check, ChevronLeft } from 'lucide-react-native';
 
-import { colors, radius, spacing, type } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 
 export function PrimaryButton({
   label,
@@ -17,6 +18,7 @@ export function PrimaryButton({
   loading?: boolean;
   icon?: ReactNode;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -48,6 +50,7 @@ export function TextButton({
   onPress: () => void;
   disabled?: boolean;
 }) {
+  const { styles } = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityRole="button"
@@ -68,6 +71,7 @@ export function Field({
   trailing,
   ...input
 }: TextInputProps & { label: string; leading?: ReactNode; trailing?: ReactNode }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   return (
     <View style={styles.field}>
       <Text style={styles.fieldLabel}>{label}</Text>
@@ -87,6 +91,7 @@ export function Field({
 }
 
 export function ErrorText({ message }: { message: string | null }) {
+  const { styles } = useThemedStyles(createStyles);
   if (!message) return null;
   return (
     <Text accessibilityRole="alert" style={styles.error}>
@@ -96,6 +101,7 @@ export function ErrorText({ message }: { message: string | null }) {
 }
 
 export function Chip({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityRole="radio"
@@ -113,6 +119,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
 }
 
 export function ProgressBar({ completed }: { completed: 1 | 2 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const segmentColors = [colors.primary, colors.secondary];
   return (
     <View style={styles.progress}>
@@ -127,6 +134,7 @@ export function ProgressBar({ completed }: { completed: 1 | 2 }) {
 }
 
 export function StepHeader({ title, onBack }: { title: string; onBack: () => void }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   return (
     <View style={styles.stepHeader}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} hitSlop={12}>
@@ -139,6 +147,7 @@ export function StepHeader({ title, onBack }: { title: string; onBack: () => voi
 }
 
 export function PageDots({ count, active }: { count: number; active: number }) {
+  const { styles } = useThemedStyles(createStyles);
   return (
     <View style={styles.dots} accessibilityLabel={`Page ${active + 1} of ${count}`}>
       {Array.from({ length: count }, (_, index) => (
@@ -148,7 +157,7 @@ export function PageDots({ count, active }: { count: number; active: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   primary: {
     backgroundColor: colors.primary,

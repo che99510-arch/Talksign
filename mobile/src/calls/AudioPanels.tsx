@@ -11,7 +11,8 @@ import { useSession } from '../session/SessionProvider';
 import { captionBanner, confidencePercent, type CaptionLine } from '../speech/captions';
 import { captionTagFor, DEFAULT_VOICE_NOTICE } from '../speech/language';
 import { speakText, stopSpeaking } from '../speech/speak';
-import { colors, radius, spacing, type } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 import { useCaptions, type CaptionSource } from './useCaptions';
 
 const LANGUAGE_NAMES: Record<PreferredLanguage, string> = { en: 'English', fr: 'French' };
@@ -41,6 +42,7 @@ export function AudioPanels({
   room: Room | null;
   mediaReconnecting: boolean;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { chat } = useSession();
   const inboxConnected = useInboxConnection();
   const conversationId = useRef<number | null>(null);
@@ -180,6 +182,7 @@ export function AudioPanels({
 }
 
 function CaptionRow({ line, speaker, fontSize }: { line: CaptionLine; speaker: string; fontSize: number }) {
+  const { styles } = useThemedStyles(createStyles);
   const clock = new Date(line.sentAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   return (
     <View style={styles.line}>
@@ -196,7 +199,7 @@ function CaptionRow({ line, speaker, fontSize }: { line: CaptionLine; speaker: s
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   wrap: { gap: spacing.md },
   card: { gap: spacing.sm, padding: spacing.lg, borderRadius: radius.md, backgroundColor: colors.surface },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },

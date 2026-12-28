@@ -10,7 +10,8 @@ import { Chip, ErrorText, Field, PrimaryButton, StepHeader } from '../components
 import { useNotice } from '../components/useNotice';
 import { useInboxEvents } from '../realtime/InboxProvider';
 import { useSession } from '../session/SessionProvider';
-import { colors, radius, spacing, type } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useThemedStyles } from '../ThemeProvider';
 import {
   conversationTitle,
   filterConversations,
@@ -38,6 +39,7 @@ export function ChatsScreen({
   onOpenConversation: (conversation: Conversation) => void;
   onOpenProfile: () => void;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { chat } = useSession();
   const [conversations, setConversations] = useState<Conversation[] | null>(null);
   const [filter, setFilter] = useState<ListFilter>('all');
@@ -167,6 +169,7 @@ function ConversationRow({
   now: Date;
   onPress: () => void;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const title = conversationTitle(conversation);
   const peer = peerOf(conversation);
   const isGroup = conversation.kind === 'group';
@@ -223,6 +226,7 @@ function NewChatView({
   onCancel: () => void;
   onOpen: (conversation: Conversation) => void;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { chat } = useSession();
   const [mode, setMode] = useState<NewChatMode>('direct');
   const [query, setQuery] = useState('');
@@ -409,7 +413,7 @@ function NewChatView({
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.surface },
   header: {
     flexDirection: 'row',

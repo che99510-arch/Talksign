@@ -25,7 +25,8 @@ import { readAccessibility } from '../settings/accessibility';
 import { DEFAULT_VOICE_NOTICE } from '../speech/language';
 import { speakText } from '../speech/speak';
 import { useSession } from '../session/SessionProvider';
-import { colors, radius, spacing, type } from '../theme';
+import { type Palette, type Typography, radius, spacing } from '../theme';
+import { useTheme, useThemedStyles } from '../ThemeProvider';
 import {
   conversationTitle,
   formatClock,
@@ -61,6 +62,7 @@ export function ChatThreadScreen({
   currentUserId: number;
   onBack: () => void;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const { chat, api, profile } = useSession();
   const { placeCall } = useCalls();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -497,6 +499,7 @@ function ThreadItem({
   onComingSoon: (feature: string) => void;
   onDelete: (message: ChatMessage) => void;
 }) {
+  const { styles } = useThemedStyles(createStyles);
   if (row.kind === 'day') {
     return (
       <View style={styles.dayWrap}>
@@ -536,6 +539,7 @@ function MessageContent({
   mine: boolean;
   onComingSoon: (feature: string) => void;
 }) {
+  const { colors, styles } = useThemedStyles(createStyles);
   const textColor = mine ? colors.onPrimary : colors.ink;
   if (message.kind === 'sign_video') {
     const label = message.body || 'Sign clip';
@@ -566,6 +570,7 @@ function MessageContent({
 }
 
 function Receipt({ state }: { state: 'sent' | 'read' }) {
+  const { colors } = useTheme();
   if (state === 'read') {
     return <CheckCheck size={16} color={colors.secondary} accessibilityLabel="Read" />;
   }
@@ -573,6 +578,7 @@ function Receipt({ state }: { state: 'sent' | 'read' }) {
 }
 
 function ChatChip({ icon, label, onPress }: { icon: ReactNode; label: string; onPress: () => void }) {
+  const { styles } = useThemedStyles(createStyles);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.chip}>
       {icon}
@@ -581,7 +587,7 @@ function ChatChip({ icon, label, onPress }: { icon: ReactNode; label: string; on
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.canvas },
   flex: { flex: 1 },
   header: {
