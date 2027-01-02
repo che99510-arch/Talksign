@@ -110,6 +110,39 @@ export function captionBanner({
   return null;
 }
 
+export function groupCaptionBanner({
+  connectionOk,
+  enabled,
+  hasRoom,
+  captionError,
+  workerSilent,
+  statuses,
+  selfId,
+  nameOf,
+}: {
+  connectionOk: boolean;
+  enabled: boolean;
+  hasRoom: boolean;
+  captionError: string | null;
+  workerSilent: boolean;
+  statuses: Record<number, CaptionStatus>;
+  selfId: number;
+  nameOf: (userId: number) => string;
+}): string | null {
+  if (connectionOk && enabled && !hasRoom) return 'Captions start once the call media connects.';
+  const unavailablePeer =
+    Object.values(statuses).find((status) => status.speakerId !== selfId && status.state === 'unavailable') ?? null;
+  return captionBanner({
+    connectionOk,
+    enabled,
+    captionError,
+    workerSilent,
+    selfStatus: statuses[selfId] ?? null,
+    peerStatus: unavailablePeer,
+    peerName: unavailablePeer ? nameOf(unavailablePeer.speakerId) : '',
+  });
+}
+
 export function appendCaptionLine(lines: CaptionLine[], line: CaptionLine): CaptionLine[] {
   if (lines.some((existing) => existing.id === line.id)) return lines;
   return [...lines, line].slice(-MAX_CAPTION_LINES);

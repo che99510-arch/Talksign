@@ -47,6 +47,7 @@ export function useCaptions({
   peerId,
   language,
   enabled,
+  shareSpeech,
   source,
   room,
 }: {
@@ -55,6 +56,7 @@ export function useCaptions({
   peerId: number;
   language: PreferredLanguage;
   enabled: boolean;
+  shareSpeech: boolean;
   source: CaptionSource;
   room: Room | null;
 }): CaptionFeed {
@@ -94,7 +96,7 @@ export function useCaptions({
     if (!room || !serverActive) return;
     const publishPrefs = (on: boolean) =>
       room.localParticipant
-        .publishData(encodeCaptionPrefs(on, language), { reliable: true, topic: CAPTION_PREFS_TOPIC })
+        .publishData(encodeCaptionPrefs(on, language, shareSpeech), { reliable: true, topic: CAPTION_PREFS_TOPIC })
         .catch((caught: unknown) => setCaptionError(errorMessage(caught)));
 
     void publishPrefs(true);
@@ -129,7 +131,7 @@ export function useCaptions({
       room.off(RoomEvent.DataReceived, onData);
       void publishPrefs(false);
     };
-  }, [room, serverActive, language, callId, selfId, peerId]);
+  }, [room, serverActive, language, shareSpeech, callId, selfId, peerId]);
 
   useEffect(() => {
     if (!serverActive || workerReady) {

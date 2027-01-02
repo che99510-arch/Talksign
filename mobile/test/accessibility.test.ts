@@ -27,6 +27,7 @@ test('missing settings fall back to defaults', () => {
     autoSpeakTypedMessages: false,
     autoPlaySignClips: true,
     highContrast: false,
+    speechVoice: null,
   });
 });
 
@@ -64,4 +65,9 @@ test('incoming sign clips auto-play unless the setting is turned off', () => {
 test('high contrast is off by default and follows the saved setting', () => {
   assert.equal(readAccessibility(undefined).highContrast, false);
   assert.equal(readAccessibility({ high_contrast: true }).highContrast, true);
+});
+
+test('a saved speech voice is read, and an empty one means the device default', () => {
+  assert.equal(readAccessibility({ speech_voice: 'voice-abc' }).speechVoice, 'voice-abc');
+  assert.equal(readAccessibility({ speech_voice: '' }).speechVoice, null);
 });

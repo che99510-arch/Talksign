@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Minus, Plus, Trash2 } from 'lucide-react-native';
 
@@ -11,8 +11,11 @@ import { useNotice } from '../components/useNotice';
 import { useSession } from '../session/SessionProvider';
 import { type Palette, type Typography, radius, spacing } from '../theme';
 import { useThemedStyles } from '../ThemeProvider';
+import { shareDataExport } from './dataExport';
 import { legalPageUrl } from './legal';
+import { SignPracticeModal } from '../sign/SignPracticeModal';
 import { ProfileSection } from './ProfileSection';
+import { VoicePicker } from './VoicePicker';
 import {
   accessibilityPatch,
   CAPTION_SIZE_STEP,
@@ -43,7 +46,9 @@ const SIGN_SYSTEMS: { value: SignSystem; label: string }[] = [
 
 export function SettingsScreen({ profile }: { profile: Profile }) {
   const { colors, type, styles } = useThemedStyles(createStyles);
-  const { api, updateProfile, signOut } = useSession();
+  const { api, ai, updateProfile, signOut } = useSession();
+  const [practiceAvailable, setPracticeAvailable] = useState(false);
+  const [practicing, setPracticing] = useState(false);
   const current = readAccessibility(profile.accessibility_settings);
   const savedPhrases = current.aacPhrases;
   const [draft, setDraft] = useState<string[]>(savedPhrases);
@@ -53,6 +58,21 @@ export function SettingsScreen({ profile }: { profile: Profile }) {
   const [notice, setNotice] = useNotice();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [password, setPassword] = useState('');
+  const [exporting, setExporting] = useState(false);
+  const [exportPassword, setExportPassword] = useState('');
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    let active = true;
+    ai.capabilities()
+      .then((list) => {
+        if (active) setPracticeAvailable(list.some((c) => c.id === 'sign_practice' && c.available));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [ai]);
 
   const normalizedDraft = normalizePhrases(draft);
   const phrasesDirty = JSON.stringify(normalizedDraft) !== JSON.stringify(normalizePhrases(savedPhrases));
@@ -88,6 +108,21 @@ export function SettingsScreen({ profile }: { profile: Profile }) {
       await Linking.openURL(legalPageUrl(API_BASE_URL, 'privacy'));
     } catch {
       setNotice('Could not open the privacy policy.');
+    }
+  }
+
+  async function exportData() {
+    setBusy(true);
+    setError(null);
+    try {
+      const data = await api.exportData(exportPassword);
+      setExportPassword('');
+      setExporting(false);
+      await shareDataExport(data);
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -140,6 +175,22 @@ export function SettingsScreen({ profile }: { profile: Profile }) {
               trackColor={{ true: colors.primary, false: colors.track }}
             />
           </View>
+          <View style={styles.switchRow}>
+            <View style={styles.switchText}>
+              <Text style={styles.label}>Share sign feedback</Text>
+              <Text style={styles.hint}>
+                Let your answers about whether a sign matched its phrase help improve sign translations. Only the phrase,
+                the signs shown, and your answer are shared. Off by default.
+              </Text>
+            </View>
+            <Switch
+              value={profile.sign_contribution_consent === true}
+              disabled={busy}
+              onValueChange={(value) => save({ sign_contribution_consent: value })}
+              accessibilityLabel="Share sign feedback"
+              trackColor={{ true: colors.primary, false: colors.track }}
+            />
+          </View>
           <Text style={styles.hint}>
             Camera sign recognition is not in this version. Your camera is used for video calls and to record sign
             clips you send. No camera landmarks are collected.
@@ -148,6 +199,14 @@ export function SettingsScreen({ profile }: { profile: Profile }) {
         </Section>
 
         <Section title="Accessibility">
+          <VoicePicker
+            language={profile.preferred_language}
+            selected={current.speechVoice}
+            disabled={busy}
+            onSelect={(voiceId) =>
+              save(accessibilityPatch(profile.accessibility_settings, { speech_voice: voiceId }), 'Voice saved.')
+            }
+          />
           <View style={styles.stepper}>
             <View style={styles.switchText}>
               <Text style={styles.label}>Caption size</Text>
@@ -228,6 +287,13 @@ export function SettingsScreen({ profile }: { profile: Profile }) {
           </View>
         </Section>
 
+        {practiceAvailable ? (
+          <Section title="Sign practice">
+            <Text style={styles.hint}>Practise fingerspelling letters with your camera. Video stays on this device.</Text>
+            <PrimaryButton label="Start practice" onPress={() => setPracticing(true)} />
+          </Section>
+        ) : null}
+
         <Section title="AAC quick phrases">
           <Text style={styles.hint}>
             These phrases appear on the call soundboard. Each one is sent as a chat message. {draft.length} of {MAX_AAC_PHRASES} used.
@@ -278,6 +344,27 @@ export function SettingsScreen({ profile }: { profile: Profile }) {
 
         <Section title="Account">
           <TextButton label="Sign out" onPress={() => signOut().catch((caught) => setError(errorMessage(caught)))} />
+          {exporting ? (
+            <View style={styles.panel}>
+              <Text style={styles.label}>Download your data</Text>
+              <Text style={styles.hint}>
+                This makes a text file of your account, profile, conversations, your own messages, and call records. It
+                leaves out other people's messages, push tokens, and media files.
+              </Text>
+              <Field
+                label="Password"
+                value={exportPassword}
+                onChangeText={setExportPassword}
+                secureTextEntry
+                autoCapitalize="none"
+                autoComplete="password"
+              />
+              <PrimaryButton label="Get my data" onPress={exportData} disabled={!exportPassword} loading={busy} />
+              <TextButton label="Cancel" onPress={() => setExporting(false)} />
+            </View>
+          ) : (
+            <TextButton label="Download my data" onPress={() => setExporting(true)} />
+          )}
           {confirmingDelete ? (
             <View style={styles.danger}>
               <Text style={styles.label}>Delete your account?</Text>
@@ -303,6 +390,7 @@ export function SettingsScreen({ profile }: { profile: Profile }) {
           )}
         </Section>
       </ScrollView>
+      {practicing ? <SignPracticeModal onClose={() => setPracticing(false)} /> : null}
     </SafeAreaView>
   );
 }
@@ -412,4 +500,5 @@ const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   addButtonIdle: { backgroundColor: colors.primaryDisabled },
   addLabel: { fontSize: 15, fontWeight: '700', color: colors.onPrimary },
   danger: { gap: spacing.md, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.danger },
+  panel: { gap: spacing.md, padding: spacing.md, borderRadius: radius.md, borderWidth: 1, borderColor: colors.track },
 });

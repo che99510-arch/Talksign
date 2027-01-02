@@ -4,6 +4,13 @@ import type { CallMedia, MediaCredentials } from '../api/types';
 
 export type MediaPhase = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
 
+export type RemoteTile = {
+  identity: string;
+  name: string;
+  video: VideoTrack | null;
+  speaking: boolean;
+};
+
 export type MediaSnapshot = {
   phase: MediaPhase;
   room: Room | null;
@@ -13,6 +20,8 @@ export type MediaSnapshot = {
   speakerSupported: boolean;
   remoteVideo: VideoTrack | null;
   localVideo: LocalVideoTrack | null;
+  remotes: RemoteTile[];
+  selfSpeaking: boolean;
   notice: string | null;
 };
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import type { ApiClient } from '../src/api/client.ts';
 import { createAiApi } from '../src/api/ai.ts';
-import { buildSignFeedback, SIGN_TEXT_MODEL_VERSION } from '../src/sign/feedback.ts';
+import { buildSignFeedback, needsContributionConsent, SIGN_TEXT_MODEL_VERSION } from '../src/sign/feedback.ts';
 
 type Call = { path: string; method?: string; body?: unknown };
 
@@ -62,4 +62,19 @@ test('text to sign posts the phrase and returns clips and unknown words', async 
   const result = await createAiApi(client).textToSign('zebra');
   assert.deepEqual(result, { clips: [], unknown: ['zebra'] });
   assert.deepEqual(calls[0], { path: '/api/ai/text-to-sign/', method: 'POST', body: { text: 'zebra' } });
+});
+
+test('feedback contributes only when the user has consented', () => {
+  const declined = buildSignFeedback({ phrase: 'hello', predicted: 'HELLO', kind: 'was_right', consent: false });
+  const agreed = buildSignFeedback({ phrase: 'hello', predicted: 'HELLO', kind: 'was_right', consent: true });
+  assert.equal(declined.consentToContribute, false);
+  assert.equal(agreed.consentToContribute, true);
+  assert.equal(agreed.includeLandmarks, false);
+});
+
+test('consent is asked only until the user has answered once', () => {
+  assert.equal(needsContributionConsent(null), true);
+  assert.equal(needsContributionConsent(undefined), true);
+  assert.equal(needsContributionConsent(true), false);
+  assert.equal(needsContributionConsent(false), false);
 });

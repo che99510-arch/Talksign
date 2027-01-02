@@ -1,6 +1,6 @@
-# BridgeTalk
+# BridgeSign
 
-BridgeTalk is an inclusive communication app for Deaf, non-speaking (AAC), and hearing users. The repository holds the Django API in `backend/` and the Expo (React Native) app in `mobile/`.
+BridgeSign is an inclusive communication app for Deaf, non-speaking (AAC), and hearing users. The repository holds the Django API in `backend/` and the Expo (React Native) app in `mobile/`.
 
 - `backend/`: Django 5.2 REST API with JWT auth, Channels WebSockets, and Expo push. See [backend/README.md](./backend/README.md).
 - `mobile/`: Expo SDK 58 client (iOS, Android, and web preview). See [mobile/README.md](./mobile/README.md).

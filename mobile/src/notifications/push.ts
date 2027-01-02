@@ -49,6 +49,7 @@ export async function unregisterPushToken(api: AccountApi): Promise<void> {
 }
 
 export function subscribeToNotificationTargets(handler: (target: NotificationTarget) => void): () => void {
+  if (Platform.OS === 'web') return () => undefined;
   const deliver = (data: unknown) => {
     Notifications.clearLastNotificationResponse();
     const target = notificationTarget(data);

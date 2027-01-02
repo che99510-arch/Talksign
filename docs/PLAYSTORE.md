@@ -38,35 +38,41 @@ on 28 December 2026. Three groups:
 4. **No EAS project ID.** `extra.eas.projectId` is missing, so push tokens never
    register. Run `eas init` from `mobile/`. Then add FCM credentials with
    `eas credentials` so Android push works.
-5. **Profile photos are not served in production.** Media is served only when
-   `DJANGO_DEBUG` is true. Add production file storage (for example S3 or R2)
-   before release, or remove photo upload from the release.
+5. **Production file storage needs credentials.** Media (profile photos, message
+   attachments, sign clips) goes to Cloudflare R2 when `MEDIA_STORAGE=s3` is set,
+   as `render.yaml` does. Still needed: create the R2 bucket, set the access keys,
+   `AWS_STORAGE_BUCKET_NAME`, and `AWS_S3_ENDPOINT_URL` in Render, deploy, and
+   confirm a profile photo loads from a signed URL.
 6. **Done:** the delete-message control. Long press your own message in a chat
    and confirm.
 7. **Data export by request.** The privacy policy says export is by request. Confirm
    the requester's identity, then run
    `python manage.py export_user_data <email> --output <new-file>.json` from
-   `backend/`. The command never overwrites a file. It includes the account,
-   profile, conversations, the user's own messages, call records, and sign
-   feedback. It excludes other people's messages, push token values, and media
-   files. Deliver the file securely and delete your local copy afterwards. An
-   in-app export is not built yet.
+   `backend/`, which never overwrites a file. Users can also download a copy in
+   Settings > Account, which asks for their password (`POST /api/auth/account/export/`,
+   rate limited to 5 an hour). The copy is saved as a JSON file and shared through
+   the device share sheet. Both include the account, profile,
+   conversations, the user's own messages, call records, and sign feedback, and
+   exclude other people's messages, push token values, and media files.
 8. **Feedback and consent.** The Sign library has "was right" and "was wrong"
    buttons that save feedback through the sign-feedback API. The feedback includes
-   the typed phrase, so it is declared in the Data safety form below. No consent
-   screen is needed while the app sends `consent_to_contribute: false` and
-   `include_landmarks: false`. Before either is enabled, add a consent screen and
-   update the privacy policy.
-9. **Launcher icon and in-app logo.** The in-app logo is still
-   `bridgetalk-logo.png`. Check that `assets/icon.png` and the adaptive icon
-   files show the BridgeSign brand you want.
+   the typed phrase, so declare it in the Data safety form below. The first time
+   a user sends feedback, a consent prompt asks whether to share it to improve sign
+   translations (default off, changeable in Settings > Privacy). The server sends
+   contributions only when both the profile and the feedback agree, and withdrawing
+   consent stops existing contributions. `include_landmarks` stays false.
+9. **Launcher icon and in-app logo.** Done: the launcher icon, adaptive icon,
+   monochrome icon, favicon, and the in-app wordmark (`bridgesign-logo.png`) use
+   the approved mark. Check them on a device before submission.
 10. **Merged Android permissions.** Expo plugins add the camera, microphone,
     notification, and internet permissions. After the first EAS build, check the
     merged manifest matches the Data safety declarations.
-11. **Production backend.** Play review needs a reachable backend. Deploy one
-    with HTTPS and WSS, `DJANGO_DEBUG=false`, `REDIS_URL` set, the
-    `run_caption_worker` and `expire_calls` processes running, and LiveKit
-    configured.
+11. **Production backend.** Play review needs a reachable backend. `render.yaml` at
+    the repo root defines the API (Daphne), the caption worker, the call sweeper,
+    Postgres, and Redis. Still needed: connect the repo as a Render Blueprint, set
+    the values marked `sync: false`, point LiveKit at a production project rather
+    than the staging one in `backend/.env`, then check HTTPS/WSS, `/health`, and that
+    both workers stay running.
 
 ## Play Console — you must do this
 
@@ -89,6 +95,9 @@ on 28 December 2026. Three groups:
    - **Sign feedback:** the phrase you typed and the sign output shown in the Sign
      library when you tap "was right" or "was wrong". Collected, linked to your
      account, not shared with other users. Deletable by deleting your account.
+   - **Interpreter requests:** who asked for a sign language interpreter on a
+     1:1 call, whether the other person agreed, and the times. Collected, kept with
+     the call record, and deleted with your account.
    - **Audio:** voice notes you send are collected and stored like messages. Call
      audio and captions are processed for calls and captions and not stored after
      the call. BridgeSign does not record calls. Verify the form's retention
@@ -97,8 +106,10 @@ on 28 December 2026. Three groups:
      notifications.
    - **App activity and app info:** none. No analytics.
    - **Location, contacts, health, financial info:** not collected.
-   - **Sharing:** with LiveKit (call media) and the Expo push service, which
-     delivers through Google and Apple. Both are service providers.
+   - **Sharing:** with service providers only. Render (hosting and database),
+     Cloudflare R2 (media storage), LiveKit Cloud (call media), and the Expo push
+     service, which delivers through Google and Apple. Interpreters are arranged by
+     BridgeSign staff, and no outside interpreter company receives a call.
    - Do not declare sign recognition or landmark collection (see gap 8).
 4. **Content rating (IARC).** Answer yes to user-to-user communication (chat
    and calls). Answer no to violence, sexual content, gambling, and ads. Declare
@@ -118,9 +129,12 @@ on 28 December 2026. Three groups:
      characters or fewer). Describe the AI limits honestly.
 9. **Play App Signing.** Enrol on the first upload. Google re-signs the app.
    Your upload key only authenticates uploads.
-10. **Testing tracks.** For new personal developer accounts, Play has required a
-    closed test with at least 12 testers over 14 days before production. Check
-    the current rule for your account type in Play Console.
+10. **Testing tracks.** If this is a personal developer account created after
+    13 November 2023, Play requires a closed test with at least 12 testers who stay
+    opted in for 14 continuous days, then an application for production access
+    (reviews usually take up to 7 days). Plan for about three weeks after testers
+    join. Organization accounts and older personal accounts are exempt. Check
+    Play Console's own requirements page for your account before you plan around it.
 
 ## Build and upload
 

@@ -44,7 +44,7 @@ class UserAdmin(BaseUserAdmin):
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'username', 'display_name', 'discoverable', 'tour_status')
-    list_filter = ('discoverable', 'comm_mode')
+    list_display = ('user', 'username', 'display_name', 'discoverable', 'tour_status', 'deaf_reviewer')
+    list_filter = ('discoverable', 'comm_mode', 'deaf_reviewer')
     search_fields = ('user__email', 'username', 'display_name')
     readonly_fields = ('phone_number',)

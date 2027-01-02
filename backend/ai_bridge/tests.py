@@ -123,6 +123,8 @@ class SignFeedbackTests(BridgeTestCase):
         self.assertEqual(refused.status_code, 400)
         self.assertIn('consent_to_contribute', refused.json())
 
+        self.user.profile.sign_contribution_consent = True
+        self.user.profile.save()
         accepted = self.client.post(
             FEEDBACK,
             self.payload(include_landmarks=True, consent_to_contribute=True),
@@ -158,10 +160,10 @@ class SignClipAdminFormTests(BridgeTestCase):
         self.assertEqual(form.cleaned_data['gloss'], 'THANK-YOU')
         self.assertEqual(form.cleaned_data['terms'], ['thanks'])
 
-    def test_verified_clip_needs_a_validator(self):
-        form = self.form(validated_by='  ')
-        self.assertFalse(form.is_valid())
-        self.assertIn('validated_by', form.errors)
+    def test_verification_is_not_set_from_the_form(self):
+        form = self.form(verified=True, validated_by='Someone')
+        self.assertNotIn('verified', form.fields)
+        self.assertNotIn('validated_by', form.fields)
 
     def test_video_must_be_a_supported_video(self):
         form = SignClipAdminForm(

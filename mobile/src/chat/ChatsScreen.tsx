@@ -8,6 +8,7 @@ import type { Conversation, ProfileSummary } from '../api/types';
 import { Avatar } from '../components/Avatar';
 import { Chip, ErrorText, Field, PrimaryButton, StepHeader } from '../components/ui';
 import { useNotice } from '../components/useNotice';
+import { JoinByCodeView } from './JoinByCodeView';
 import { useInboxEvents } from '../realtime/InboxProvider';
 import { useSession } from '../session/SessionProvider';
 import { type Palette, type Typography, radius, spacing } from '../theme';
@@ -46,6 +47,7 @@ export function ChatsScreen({
   const [query, setQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [joining, setJoining] = useState(false);
   const [notice, setNotice] = useNotice();
 
   const load = useCallback(async () => {
@@ -73,11 +75,25 @@ export function ChatsScreen({
     onOpen: load,
   });
 
+  if (joining) {
+    return (
+      <JoinByCodeView
+        onCancel={() => setJoining(false)}
+        onOpen={(conversation) => {
+          setJoining(false);
+          setCreating(false);
+          onOpenConversation(conversation);
+        }}
+      />
+    );
+  }
+
   if (creating) {
     return (
       <NewChatView
         conversations={conversations ?? []}
         onCancel={() => setCreating(false)}
+        onJoinByCode={() => setJoining(true)}
         onOpen={(conversation) => {
           setCreating(false);
           onOpenConversation(conversation);
@@ -221,10 +237,12 @@ function NewChatView({
   conversations,
   onCancel,
   onOpen,
+  onJoinByCode,
 }: {
   conversations: Conversation[];
   onCancel: () => void;
   onOpen: (conversation: Conversation) => void;
+  onJoinByCode: () => void;
 }) {
   const { colors, styles } = useThemedStyles(createStyles);
   const { chat } = useSession();
@@ -300,6 +318,7 @@ function NewChatView({
         <View style={styles.modeRow}>
           <Chip label="Direct" selected={mode === 'direct'} onPress={() => setMode('direct')} />
           <Chip label="Group" selected={mode === 'group'} onPress={() => setMode('group')} />
+          <Chip label="Invite code" selected={false} onPress={onJoinByCode} />
         </View>
 
         <View style={styles.searchBox}>

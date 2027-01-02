@@ -8,6 +8,7 @@ import { AiNotice } from '../components/AiNotice';
 import { ErrorText } from '../components/ui';
 import { useInboxConnection } from '../realtime/InboxProvider';
 import { useSession } from '../session/SessionProvider';
+import { readAccessibility } from '../settings/accessibility';
 import { captionBanner, confidencePercent, type CaptionLine } from '../speech/captions';
 import { captionTagFor, DEFAULT_VOICE_NOTICE } from '../speech/language';
 import { speakText, stopSpeaking } from '../speech/speak';
@@ -43,17 +44,27 @@ export function AudioPanels({
   mediaReconnecting: boolean;
 }) {
   const { colors, styles } = useThemedStyles(createStyles);
-  const { chat } = useSession();
+  const { chat, profile } = useSession();
   const inboxConnected = useInboxConnection();
   const conversationId = useRef<number | null>(null);
   const [captionsOn, setCaptionsOn] = useState(true);
+  const [shareSpeech, setShareSpeech] = useState(true);
   const captionsActive = live && captionsOn;
   const [sendToChat, setSendToChat] = useState(true);
   const [speaking, setSpeaking] = useState<string | null>(null);
   const [sent, setSent] = useState<string | null>(null);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const feed = useCaptions({ callId, selfId, peerId, language, enabled: captionsActive, source: captionSource, room });
+  const feed = useCaptions({
+    callId,
+    selfId,
+    peerId,
+    language,
+    enabled: captionsActive,
+    shareSpeech,
+    source: captionSource,
+    room,
+  });
 
   const banner = captionBanner({
     connectionOk: captionSource === 'livekit' ? !mediaReconnecting : inboxConnected,
@@ -72,7 +83,7 @@ export function AudioPanels({
     setVoiceNotice(null);
     stopSpeaking();
     setSpeaking(phrase);
-    const aloud = speakText(phrase, language)
+    const aloud = speakText(phrase, language, readAccessibility(profile?.accessibility_settings).speechVoice)
       .then(({ defaultVoice }) => {
         if (defaultVoice) setVoiceNotice(DEFAULT_VOICE_NOTICE);
       })
@@ -107,6 +118,19 @@ export function AudioPanels({
             {banner}
           </Text>
         ) : null}
+        <View style={styles.row}>
+          <Text style={[styles.hint, styles.flex]}>
+            {shareSpeech
+              ? `Your speech is transcribed for ${peerName} while captions are on. Nothing is saved.`
+              : `Your speech is not transcribed, so ${peerName} will not see it in captions.`}
+          </Text>
+          <Switch
+            value={shareSpeech}
+            onValueChange={setShareSpeech}
+            accessibilityLabel="Share my speech in captions"
+            trackColor={{ true: colors.primary, false: colors.track }}
+          />
+        </View>
         <AiNotice />
         {!captionsOn ? (
           <Text style={styles.hint}>Captions are off. Turn them on to see what each of you says.</Text>

@@ -3,6 +3,7 @@ from django.utils import timezone
 
 from ai_bridge.models import SignFeedback
 from calls.models import CallLog
+from chat.expiry import unexpired_q
 from chat.models import Message, Participant
 
 from .models import Profile, PushToken
@@ -46,7 +47,7 @@ def build_user_export(user):
                 'has_media_file': bool(message.media),
                 'created_at': message.created_at,
             }
-            for message in Message.objects.filter(sender=user).order_by('id')
+            for message in Message.objects.filter(sender=user).filter(unexpired_q()).order_by('id')
         ],
         'calls': [
             {
@@ -95,5 +96,7 @@ def _profile_data(profile):
         'accessibility_settings': profile.accessibility_settings,
         'onboarding_completed': profile.onboarding_completed,
         'tour_status': profile.tour_status,
+        'sign_contribution_consent': profile.sign_contribution_consent,
+        'sign_contribution_consent_at': profile.sign_contribution_consent_at,
         'has_profile_picture': bool(profile.profile_picture),
     }

@@ -134,7 +134,7 @@ test('a member leaves and the group keeps going for the rest', async () => {
   assert.equal((await detail(erin)).status, 200);
 });
 
-test('when the creator leaves, the earliest remaining member becomes admin', async () => {
+test('when the creator leaves, a remaining member becomes admin', async () => {
   const res = await call('DELETE', removeUrl(alice), { token: alice.token });
   assert.equal(res.status, 204);
 

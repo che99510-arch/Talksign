@@ -1,4 +1,5 @@
 import type { ApiClient } from './client';
+import type { Capability } from './types';
 
 export type TextToSignClip = {
   term: string;
@@ -26,6 +27,10 @@ export type AiApi = ReturnType<typeof createAiApi>;
 
 export function createAiApi(client: ApiClient) {
   return {
+    capabilities: () =>
+      client
+        .request<{ capabilities: Capability[] }>('/api/ai/capabilities/')
+        .then((page) => page.capabilities),
     textToSign: (text: string) =>
       client.request<TextToSignResult>('/api/ai/text-to-sign/', { method: 'POST', body: { text } }),
     feedback: (input: SignFeedbackInput) =>

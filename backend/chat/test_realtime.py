@@ -207,6 +207,136 @@ class ChatEventTests(RealtimeTestCase):
         await carol_inbox.receive_nothing()
         await carol_inbox.disconnect()
 
+    async def test_removed_member_open_socket_stops_receiving_room_events(self):
+        bob_room = await self.connect(self.chat_route(), self.bob)
+        await Participant.objects.filter(conversation=self.conversation, user=self.bob).adelete()
+
+        await self.http(self.alice, 'post', self.messages_url(), data={'kind': 'text', 'body': 'After removal'}, format='json')
+
+        message = await bob_room.receive_output(timeout=2)
+        self.assertEqual(message['type'], 'websocket.close')
+        self.assertEqual(message['code'], 4403)
+
+    async def test_reply_preview_is_withheld_from_members_who_cannot_see_the_original(self):
+        original = await self.http(
+            self.alice, 'post', self.messages_url(), data={'kind': 'text', 'body': 'Old news'}, format='json',
+        )
+        original_id = original.json()['id']
+        await database_sync_to_async(Participant.objects.create)(
+            conversation=self.conversation, user=self.carol, history_start_id=original_id,
+        )
+        bob_room = await self.connect(self.chat_route(), self.bob)
+        carol_room = await self.connect(self.chat_route(), self.carol)
+
+        response = await self.http(
+            self.alice, 'post', self.messages_url(),
+            data={'kind': 'text', 'body': 'Replying to that', 'reply_to_id': original_id}, format='json',
+        )
+        self.assertEqual(response.status_code, 201)
+
+        bob_event = await bob_room.receive_json_from()
+        self.assertEqual(bob_event['data']['reply_to_id'], original_id)
+        self.assertEqual(
+            bob_event['data']['reply_to'],
+            {'id': original_id, 'sender_id': self.alice.pk, 'kind': 'text', 'body': 'Old news'},
+        )
+
+        carol_event = await carol_room.receive_json_from()
+        self.assertEqual(carol_event['data']['body'], 'Replying to that')
+        self.assertIsNone(carol_event['data']['reply_to_id'])
+        self.assertIsNone(carol_event['data']['reply_to'])
+
+        for communicator in (bob_room, carol_room):
+            await communicator.disconnect()
+
+    async def test_pin_changes_reach_room_members_so_they_refresh_the_banner(self):
+        original = await self.http(
+            self.alice, 'post', self.messages_url(), data={'kind': 'text', 'body': 'Pin this'}, format='json',
+        )
+        bob_room = await self.connect(self.chat_route(), self.bob)
+
+        response = await self.http(
+            self.alice, 'put', f'/api/chat/messages/{original.json()["id"]}/pin/',
+        )
+        self.assertEqual(response.status_code, 200)
+
+        event = await bob_room.receive_json_from()
+        self.assertEqual(event, {'type': 'message.pins', 'data': {'conversation_id': self.conversation.pk}})
+        await bob_room.disconnect()
+
+    async def test_reactions_on_messages_a_late_joiner_cannot_see_are_withheld(self):
+        original = await self.http(
+            self.alice, 'post', self.messages_url(), data={'kind': 'text', 'body': 'Before carol'}, format='json',
+        )
+        original_id = original.json()['id']
+        await database_sync_to_async(Participant.objects.create)(
+            conversation=self.conversation, user=self.carol, history_start_id=original_id,
+        )
+        carol_room = await self.connect(self.chat_route(), self.carol)
+        bob_room = await self.connect(self.chat_route(), self.bob)
+
+        await self.http(self.bob, 'put', f'/api/chat/messages/{original_id}/reaction/', data={'emoji': '👍'}, format='json')
+        await self.http(self.alice, 'post', self.messages_url(), data={'kind': 'text', 'body': 'Next'}, format='json')
+
+        bob_event = await bob_room.receive_json_from()
+        self.assertEqual(bob_event['type'], 'message.reactions')
+        carol_event = await carol_room.receive_json_from()
+        self.assertEqual(carol_event['type'], 'message.created')
+        self.assertEqual(carol_event['data']['body'], 'Next')
+        for communicator in (bob_room, carol_room):
+            await communicator.disconnect()
+
+    async def test_anonymous_poll_votes_show_each_viewer_only_their_own_choice(self):
+        poll = await self.http(
+            self.alice, 'post', f'/api/chat/conversations/{self.conversation.pk}/polls/',
+            data={'question': 'Secret?', 'options': ['Yes', 'No'], 'anonymous': True}, format='json',
+        )
+        poll_id = poll.json()['id']
+        option_id = poll.json()['poll']['options'][0]['id']
+        alice_room = await self.connect(self.chat_route(), self.alice)
+        bob_room = await self.connect(self.chat_route(), self.bob)
+
+        response = await self.http(
+            self.bob, 'put', f'/api/chat/messages/{poll_id}/poll/vote/',
+            data={'option_ids': [option_id]}, format='json',
+        )
+        self.assertEqual(response.status_code, 200)
+
+        alice_event = await alice_room.receive_json_from()
+        bob_event = await bob_room.receive_json_from()
+        self.assertEqual(alice_event['data']['poll']['votes'], [{'user_id': None, 'option_id': option_id}])
+        self.assertEqual(bob_event['data']['poll']['votes'], [{'user_id': self.bob.pk, 'option_id': option_id}])
+        for communicator in (alice_room, bob_room):
+            await communicator.disconnect()
+
+    async def test_poll_votes_reach_members_who_can_see_the_poll_only(self):
+        poll = await self.http(
+            self.alice, 'post', f'/api/chat/conversations/{self.conversation.pk}/polls/',
+            data={'question': 'Tea or coffee?', 'options': ['Tea', 'Coffee']}, format='json',
+        )
+        poll_id = poll.json()['id']
+        option_id = poll.json()['poll']['options'][0]['id']
+        await database_sync_to_async(Participant.objects.create)(
+            conversation=self.conversation, user=self.carol, history_start_id=poll_id,
+        )
+        carol_room = await self.connect(self.chat_route(), self.carol)
+        bob_room = await self.connect(self.chat_route(), self.bob)
+
+        response = await self.http(
+            self.bob, 'put', f'/api/chat/messages/{poll_id}/poll/vote/',
+            data={'option_ids': [option_id]}, format='json',
+        )
+        self.assertEqual(response.status_code, 200)
+        await self.http(self.alice, 'post', self.messages_url(), data={'kind': 'text', 'body': 'Next'}, format='json')
+
+        bob_event = await bob_room.receive_json_from()
+        self.assertEqual(bob_event['type'], 'poll.updated')
+        self.assertEqual(bob_event['data']['poll']['votes'], [{'user_id': self.bob.pk, 'option_id': option_id}])
+        carol_event = await carol_room.receive_json_from()
+        self.assertEqual(carol_event['type'], 'message.created')
+        for communicator in (bob_room, carol_room):
+            await communicator.disconnect()
+
 
 class PresenceTests(RealtimeTestCase):
     def setUp(self):

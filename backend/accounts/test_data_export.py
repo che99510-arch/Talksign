@@ -10,6 +10,7 @@ from django.test import TestCase
 from ai_bridge.models import SignFeedback
 from calls.models import CallLog
 from chat.models import Conversation, Message, Participant
+from common.testing import BridgeTestCase
 
 from .models import PushToken, User
 
@@ -82,3 +83,40 @@ class ExportUserDataTests(TestCase):
     def test_unknown_email_is_rejected(self):
         with self.assertRaises(CommandError):
             call_command('export_user_data', 'nobody@example.com', output='/tmp/unused-export.json', stdout=StringIO())
+
+
+class AccountExportApiTests(BridgeTestCase):
+    url = '/api/auth/account/export/'
+
+    def setUp(self):
+        super().setUp()
+        self.ada = User.objects.create_user(email='ada@example.com', password=PASSWORD)
+        self.ben = User.objects.create_user(email='ben@example.com', password=PASSWORD)
+        conversation = Conversation.objects.create(kind=Conversation.Kind.DIRECT, direct_key='ada-ben')
+        Participant.objects.create(conversation=conversation, user=self.ada)
+        Participant.objects.create(conversation=conversation, user=self.ben)
+        Message.objects.create(conversation=conversation, sender=self.ada, kind=Message.Kind.TEXT, body='hello ben')
+        Message.objects.create(conversation=conversation, sender=self.ben, kind=Message.Kind.TEXT, body='ben only words')
+        self.sign_in(self.ada)
+
+    def test_wrong_password_is_refused(self):
+        res = self.client.post(self.url, {'password': 'not-it-at-all'}, format='json')
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(res.json(), {'password': ['Password is incorrect.']})
+
+    def test_export_is_a_download_of_the_callers_own_data(self):
+        res = self.client.post(self.url, {'password': PASSWORD}, format='json')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res['Content-Disposition'], 'attachment; filename="bridgesign-data.json"')
+        self.assertEqual(res['Cache-Control'], 'no-store')
+        body = res.content.decode('utf-8')
+        payload = json.loads(body)
+        self.assertEqual(payload['account']['id'], self.ada.pk)
+        self.assertIn('hello ben', body)
+        self.assertNotIn('ben only words', body)
+
+    def test_export_requires_post_and_sign_in(self):
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.client.credentials()
+        self.assertEqual(self.client.post(self.url, {'password': PASSWORD}, format='json').status_code, 401)
+

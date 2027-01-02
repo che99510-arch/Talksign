@@ -123,6 +123,12 @@ class Profile(models.Model):
         choices=TourStatus.choices,
         default=TourStatus.PENDING,
     )
+    sign_contribution_consent = models.BooleanField(null=True, blank=True, default=None)
+    sign_contribution_consent_at = models.DateTimeField(null=True, blank=True)
+    deaf_reviewer = models.BooleanField(
+        default=False,
+        help_text='Set only by staff after confirming the reviewer is a Deaf sign language user with the competence to approve clips.',
+    )
     profile_picture = models.FileField(upload_to=profile_picture_upload_to, null=True, blank=True)
 
     def __str__(self):

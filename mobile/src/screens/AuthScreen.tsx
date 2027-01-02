@@ -72,7 +72,7 @@ export function AuthScreen({
             <ArrowLeft size={24} color={colors.primary} />
           </Pressable>
           <Image
-            source={require('../../assets/bridgetalk-logo.png')}
+            source={require('../../assets/bridgesign-logo.png')}
             style={styles.logo}
             resizeMode="contain"
             accessibilityLabel="BridgeSign"
@@ -234,7 +234,7 @@ const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
   content: { flexGrow: 1, paddingHorizontal: spacing.xl, paddingVertical: spacing.lg, gap: spacing.lg },
   header: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.md },
   back: { position: 'absolute', left: 0, top: spacing.md },
-  logo: { width: 230, height: 54 },
+  logo: { width: 230, height: 41 },
   tagline: { ...type.caption },
   segmented: {
     flexDirection: 'row',

@@ -28,6 +28,7 @@ export function readAccessibility(settings: Partial<AccessibilitySettings> | und
   autoSpeakTypedMessages: boolean;
   autoPlaySignClips: boolean;
   highContrast: boolean;
+  speechVoice: string | null;
 } {
   return {
     captionFontSize: clampCaptionSize(settings?.caption_font_size ?? DEFAULT_CAPTION_SIZE),
@@ -35,6 +36,7 @@ export function readAccessibility(settings: Partial<AccessibilitySettings> | und
     autoSpeakTypedMessages: settings?.auto_speak_typed_messages ?? false,
     autoPlaySignClips: settings?.auto_play_sign_clips ?? true,
     highContrast: settings?.high_contrast ?? false,
+    speechVoice: settings?.speech_voice || null,
   };
 }
 

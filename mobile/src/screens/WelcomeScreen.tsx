@@ -12,7 +12,7 @@ export function WelcomeScreen({ onGetStarted, onLogin }: { onGetStarted: () => v
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.hero}>
         <Image
-          source={require('../../assets/bridgetalk-logo.png')}
+          source={require('../../assets/bridgesign-logo.png')}
           style={styles.logo}
           resizeMode="contain"
           accessibilityLabel="BridgeSign"

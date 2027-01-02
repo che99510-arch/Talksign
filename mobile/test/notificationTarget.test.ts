@@ -14,6 +14,13 @@ test('a call notification opens the calls tab', () => {
   assert.deepEqual(notificationTarget({ type: 'call', call_id: 7 }), { kind: 'call' });
 });
 
+test('a group call notification opens the group conversation where the call banner is', () => {
+  assert.deepEqual(notificationTarget({ type: 'group_call', call_id: 9, conversation_id: 42 }), {
+    kind: 'conversation',
+    conversationId: 42,
+  });
+});
+
 test('a message notification without a numeric conversation id is ignored', () => {
   assert.equal(notificationTarget({ type: 'message', conversation_id: '42' }), null);
   assert.equal(notificationTarget({ type: 'message' }), null);

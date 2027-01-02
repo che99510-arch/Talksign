@@ -1,8 +1,11 @@
+import json
 import logging
 
 from django.contrib.auth import authenticate
 from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
+from django.http import HttpResponse
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -16,6 +19,7 @@ from common.realtime import revoke_sessions
 from common.storage import delete_stored_file
 from common.throttling import WriteScopedThrottleMixin
 
+from .data_export import build_user_export
 from .models import Profile, PushToken, User
 from .phone import normalize_phone
 from .serializers import (
@@ -213,6 +217,23 @@ class AccountDeleteView(APIView):
             )
         delete_account(request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AccountExportView(WriteScopedThrottleMixin, APIView):
+    throttle_scope = 'account_export'
+
+    def post(self, request):
+        password = str(request.data.get('password', ''))
+        if not request.user.check_password(password):
+            return Response(
+                {'password': ['Password is incorrect.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        payload = json.dumps(build_user_export(request.user), cls=DjangoJSONEncoder, indent=2, ensure_ascii=False)
+        response = HttpResponse(payload, content_type='application/json; charset=utf-8')
+        response['Content-Disposition'] = 'attachment; filename="bridgesign-data.json"'
+        response['Cache-Control'] = 'no-store'
+        return response
 
 
 class AccountDeleteWebView(WriteScopedThrottleMixin, APIView):

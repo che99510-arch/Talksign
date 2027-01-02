@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from common.media import media_response
 
+from .capabilities import capabilities
 from .models import SignClip
 from .serializers import SignFeedbackSerializer
 from .text import term_key, tokenize
@@ -74,5 +75,15 @@ class SignFeedbackView(APIView):
     def post(self, request):
         serializer = SignFeedbackSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        feedback = serializer.save(user=request.user)
+        consent = serializer.validated_data.get('consent_to_contribute', False) and (
+            request.user.profile.sign_contribution_consent is True
+        )
+        if serializer.validated_data.get('include_landmarks') and not consent:
+            raise serializers.ValidationError({'consent_to_contribute': ['Consent is required to include landmarks.']})
+        feedback = serializer.save(user=request.user, consent_to_contribute=consent)
         return Response({'id': feedback.pk, 'saved': True}, status=status.HTTP_201_CREATED)
+
+
+class CapabilitiesView(APIView):
+    def get(self, request):
+        return Response({'capabilities': capabilities()})

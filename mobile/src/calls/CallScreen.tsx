@@ -26,6 +26,7 @@ import { useThemedStyles } from '../ThemeProvider';
 import { AudioPanels } from './AudioPanels';
 import { callStatusLine } from './format';
 import { useCalls } from './CallsProvider';
+import { InterpreterPanel } from './InterpreterPanel';
 import { mediaEngine } from './mediaEngine';
 import { SignInterpreterDrawer } from './SignInterpreter';
 import type { CaptionSource } from './useCaptions';
@@ -215,6 +216,10 @@ export function CallScreen({ call, onClose }: { call: CallRecord; onClose: () =>
           </View>
         )}
 
+        {live && profile ? (
+          <InterpreterPanel callId={call.id} selfId={profile.id} peerName={peerName} />
+        ) : null}
+
         {!video && !ended && profile ? (
           <AudioPanels
             callId={call.id}
@@ -237,29 +242,32 @@ export function CallScreen({ call, onClose }: { call: CallRecord; onClose: () =>
   );
 }
 
-function ControlButton({
+export function ControlButton({
   Icon,
   label,
   disabled,
+  selected = false,
   onPress,
 }: {
   Icon: LucideIcon;
   label: string;
   disabled: boolean;
+  selected?: boolean;
   onPress: () => void;
 }) {
   const { colors, styles } = useThemedStyles(createStyles);
+  const ink = selected ? colors.onPrimary : colors.ink;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.control, disabled && styles.controlDisabled]}
+      style={[styles.control, selected && styles.controlSelected, disabled && styles.controlDisabled]}
     >
-      <Icon size={22} color={colors.ink} />
-      <Text style={styles.controlLabel}>{label}</Text>
+      <Icon size={22} color={ink} />
+      <Text style={[styles.controlLabel, { color: ink }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -309,6 +317,7 @@ const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
     borderRadius: radius.md,
     backgroundColor: colors.surface,
   },
+  controlSelected: { backgroundColor: colors.primary },
   controlDisabled: { opacity: 0.45 },
   controlLabel: { fontSize: 12, fontWeight: '600', color: colors.ink, textAlign: 'center' },
   endButton: {

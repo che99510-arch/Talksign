@@ -8,7 +8,7 @@ from django.utils import timezone
 from livekit import rtc
 
 from calls.media import media_provider
-from calls.models import CallLog
+from calls.models import CallLog, GroupCall, GroupCallParticipant
 
 from .stt import BYTES_PER_SECOND, speech_engine
 
@@ -22,12 +22,15 @@ WINDOW_BYTES = 2 * BYTES_PER_SECOND
 SAMPLE_RATE = 16000
 SUPPORTED_LANGUAGES = ('en', 'fr')
 DEFAULT_LANGUAGE = 'en'
+ROOM_NAMES = {'call': 'call-{}', 'group': 'group-call-{}'}
+EVENT_PREFIXES = {'call': 'call.caption', 'group': 'group.caption'}
 
 
 @dataclass(frozen=True)
 class CaptionPrefs:
     enabled: bool
     language: str
+    share_speech: bool = True
 
 
 def parse_prefs(payload):
@@ -39,9 +42,10 @@ def parse_prefs(payload):
         return None
     enabled = body.get('enabled')
     language = body.get('language')
-    if not isinstance(enabled, bool) or language not in SUPPORTED_LANGUAGES:
+    share_speech = body.get('share_speech', True)
+    if not isinstance(enabled, bool) or language not in SUPPORTED_LANGUAGES or not isinstance(share_speech, bool):
         return None
-    return CaptionPrefs(enabled=enabled, language=language)
+    return CaptionPrefs(enabled=enabled, language=language, share_speech=share_speech)
 
 
 def user_id_from_identity(identity):
@@ -80,15 +84,29 @@ async def load_engine():
 
 
 @sync_to_async
-def active_calls():
+def active_sessions():
+    sessions = {}
     rows = CallLog.objects.filter(status=CallLog.Status.ACTIVE).values_list('pk', 'caller_id', 'callee_id')
-    return {pk: (caller, callee) for pk, caller, callee in rows}
+    for pk, caller, callee in rows:
+        sessions[('call', pk)] = frozenset((caller, callee))
+    members = {}
+    rows = GroupCallParticipant.objects.filter(
+        call__status=GroupCall.Status.ACTIVE,
+        left_at__isnull=True,
+    ).values_list('call_id', 'user_id')
+    for call_id, user_id in rows:
+        members.setdefault(call_id, set()).add(user_id)
+    for call_id, user_ids in members.items():
+        sessions[('group', call_id)] = frozenset(user_ids)
+    return sessions
 
 
 class CallCaptions:
-    def __init__(self, worker, call_id, participant_ids):
+    def __init__(self, worker, key, participant_ids):
         self.worker = worker
-        self.call_id = call_id
+        self.kind, self.call_id = key
+        self.room_name = ROOM_NAMES[self.kind].format(self.call_id)
+        self.event_prefix = EVENT_PREFIXES[self.kind]
         self.participant_ids = frozenset(participant_ids)
         self.room = rtc.Room()
         self.prefs = {}
@@ -101,21 +119,27 @@ class CallCaptions:
 
     async def start(self):
         credentials = media_provider().credentials(
-            room=f'call-{self.call_id}',
+            room=self.room_name,
             identity=WORKER_IDENTITY,
             name='Captions',
             can_publish=False,
             hidden=True,
         )
         await self.room.connect(credentials.url, credentials.token)
-        logger.info('captions.joined call=%s', self.call_id)
+        logger.info('captions.joined kind=%s id=%s', self.kind, self.call_id)
 
     async def stop(self):
         for task in self.speakers.values():
             task.cancel()
         self.speakers.clear()
         await self.room.disconnect()
-        logger.info('captions.left call=%s', self.call_id)
+        logger.info('captions.left kind=%s id=%s', self.kind, self.call_id)
+
+    def update_participants(self, participant_ids):
+        participant_ids = frozenset(participant_ids)
+        for speaker_id in self.participant_ids - participant_ids:
+            self._forget(speaker_id)
+        self.participant_ids = participant_ids
 
     def _on_track_subscribed(self, track, publication, participant):
         if track.kind != rtc.TrackKind.KIND_AUDIO:
@@ -131,7 +155,9 @@ class CallCaptions:
         self._cancel_speaker(speaker_id)
 
     def _on_participant_disconnected(self, participant):
-        speaker_id = user_id_from_identity(participant.identity)
+        self._forget(user_id_from_identity(participant.identity))
+
+    def _forget(self, speaker_id):
         self._cancel_speaker(speaker_id)
         self.prefs.pop(speaker_id, None)
 
@@ -176,10 +202,12 @@ class CallCaptions:
     async def _handle_window(self, speaker_id, window, offset_ms):
         if not self._captions_wanted():
             return
+        speaker_prefs = self.prefs.get(speaker_id)
+        if speaker_prefs is not None and not speaker_prefs.share_speech:
+            return
         engine = self.worker.engine
         if engine is None:
             return await self._set_state(speaker_id, 'unavailable', self.worker.engine_reason)
-        speaker_prefs = self.prefs.get(speaker_id)
         language = speaker_prefs.language if speaker_prefs else DEFAULT_LANGUAGE
         try:
             segments = await asyncio.to_thread(engine.transcribe, window, offset_ms, language)
@@ -188,7 +216,7 @@ class CallCaptions:
             return await self._set_state(speaker_id, 'unavailable', 'transcription_failed')
         await self._set_state(speaker_id, 'live')
         for segment in segments:
-            await self._publish('call.caption', caption_data(self.call_id, speaker_id, segment))
+            await self._publish(self.event_prefix, caption_data(self.call_id, speaker_id, segment))
 
     async def _set_state(self, speaker_id, state, reason=None):
         if self.states.get(speaker_id) == (state, reason):
@@ -197,7 +225,7 @@ class CallCaptions:
         await self._publish_status(speaker_id, state, reason)
 
     async def _publish_status(self, speaker_id, state, reason):
-        await self._publish('call.caption.status', {
+        await self._publish(f'{self.event_prefix}.status', {
             'call_id': self.call_id,
             'speaker_id': speaker_id,
             'state': state,
@@ -205,7 +233,7 @@ class CallCaptions:
         })
 
     async def _replay_to_newcomers(self):
-        await self._publish('call.caption.worker', {'call_id': self.call_id, 'state': 'ready'})
+        await self._publish(f'{self.event_prefix}.worker', {'call_id': self.call_id, 'state': 'ready'})
         for speaker_id, (state, reason) in self.states.items():
             await self._publish_status(speaker_id, state, reason)
 
@@ -226,18 +254,19 @@ class CaptionWorker:
 
     async def run(self):
         while True:
-            active = await active_calls()
-            for call_id, participants in active.items():
-                if call_id in self.calls:
+            sessions = await active_sessions()
+            for key, participant_ids in sessions.items():
+                if key in self.calls:
+                    self.calls[key].update_participants(participant_ids)
                     continue
-                session = CallCaptions(self, call_id, participants)
-                self.calls[call_id] = session
+                session = CallCaptions(self, key, participant_ids)
+                self.calls[key] = session
                 try:
                     await session.start()
                 except Exception:
-                    logger.exception('captions could not join call=%s', call_id)
-                    del self.calls[call_id]
-            for call_id in list(self.calls):
-                if call_id not in active:
-                    await self.calls.pop(call_id).stop()
+                    logger.exception('captions could not join kind=%s id=%s', *key)
+                    del self.calls[key]
+            for key in list(self.calls):
+                if key not in sessions:
+                    await self.calls.pop(key).stop()
             await asyncio.sleep(POLL_SECONDS)

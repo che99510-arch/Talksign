@@ -1,5 +1,6 @@
 import shutil
 import tempfile
+from unittest import mock
 
 from channels import testing as channels_testing
 from django.core.cache import cache
@@ -36,11 +37,25 @@ class BridgeTestCase(APITestCase):
             MEDIA_ROOT=cls._media_root,
         )
         cls._settings_override.enable()
+        # Closing "stale" connections inside a TestCase transaction closes the test's Postgres
+        # connection, so the cleanup hooks run by channels and the sweeper commands are no-ops here.
+        cls._close_patches = [
+            mock.patch(target, lambda: None)
+            for target in (
+                'channels.db.close_old_connections',
+                'calls.management.commands.expire_calls.close_old_connections',
+                'chat.management.commands.expire_messages.close_old_connections',
+            )
+        ]
+        for patch in cls._close_patches:
+            patch.start()
         super().setUpClass()
 
     @classmethod
     def tearDownClass(cls):
         super().tearDownClass()
+        for patch in cls._close_patches:
+            patch.stop()
         cls._settings_override.disable()
         shutil.rmtree(cls._private_root, ignore_errors=True)
         shutil.rmtree(cls._media_root, ignore_errors=True)

@@ -2,11 +2,15 @@ import os
 from io import BytesIO
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from unittest import mock
+
+from django.db import OperationalError
 from django.test import SimpleTestCase, TestCase, override_settings
+from storages.backends.s3 import S3Storage
 from PIL import Image
 
 from .images import ImageRejected, process_profile_photo
-from .storage import PrivateFileSystemStorage, delete_stored_file
+from .storage import PrivateFileSystemStorage, delete_stored_file, private_storage
 from .testing import M4A_BYTES, MP4_BYTES, OGG_BYTES, WEBM_BYTES
 from .uploads import MB, UploadRejected, sniff_mime, validate_media_upload
 
@@ -73,6 +77,44 @@ class PrivateStorageTests(TestCase):
             name = None
 
         delete_stored_file(Empty())
+
+
+class PrivateStorageBackendTests(SimpleTestCase):
+    def test_local_mode_uses_the_private_filesystem(self):
+        with override_settings(MEDIA_STORAGE='local'):
+            self.assertIsInstance(private_storage(), PrivateFileSystemStorage)
+
+    def test_s3_mode_signs_urls_for_the_configured_bucket(self):
+        s3_settings = dict(
+            MEDIA_STORAGE='s3',
+            AWS_STORAGE_BUCKET_NAME='bridgesign-private',
+            AWS_S3_ENDPOINT_URL='https://r2.example.test',
+            AWS_S3_REGION_NAME='auto',
+            AWS_ACCESS_KEY_ID='test-key',
+            AWS_SECRET_ACCESS_KEY='test-secret',
+            AWS_QUERYSTRING_AUTH=True,
+            AWS_QUERYSTRING_EXPIRE=600,
+        )
+        with override_settings(**s3_settings):
+            storage = private_storage()
+            self.assertIsInstance(storage, S3Storage)
+            url = storage.url('chat/voice/clip.m4a')
+        self.assertIn('bridgesign-private', url)
+        self.assertIn('X-Amz-Expires=600', url)
+        self.assertIn('X-Amz-Signature=', url)
+
+
+class HealthCheckTests(TestCase):
+    def test_reports_ok_when_the_database_answers(self):
+        res = self.client.get('/health')
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json(), {'ok': True})
+
+    def test_reports_unavailable_when_the_database_is_down(self):
+        with mock.patch('common.views.connection.cursor', side_effect=OperationalError('down')):
+            res = self.client.get('/health')
+        self.assertEqual(res.status_code, 503)
+        self.assertEqual(res.json(), {'ok': False, 'database': False})
 
 
 class ProfilePhotoTests(SimpleTestCase):

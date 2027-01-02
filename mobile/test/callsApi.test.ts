@@ -86,3 +86,32 @@ test('AAC phrases are sent as aac_speech messages', async () => {
     body: { kind: 'aac_speech', body: 'Thank you' },
   });
 });
+
+test('group calls list active calls and start them with the conversation and media', async () => {
+  const { client, calls } = fakeClient({ results: [{ id: 5 }] });
+  const api = createCallApi(client);
+  assert.deepEqual(await api.listGroups(), [{ id: 5 }]);
+  await api.startGroup(7, 'audio');
+  assert.deepEqual(calls[0], { path: '/api/calls/group/', method: undefined, body: undefined });
+  assert.deepEqual(calls[1], {
+    path: '/api/calls/group/',
+    method: 'POST',
+    body: { conversation_id: 7, media: 'audio' },
+  });
+});
+
+test('group call join, leave, and media token use their endpoints', async () => {
+  const { client, calls } = fakeClient({ id: 5 });
+  const api = createCallApi(client);
+  await api.joinGroup(5);
+  await api.leaveGroup(5);
+  await api.groupMediaToken(5);
+  assert.deepEqual(
+    calls.map((call) => [call.path, call.method]),
+    [
+      ['/api/calls/group/5/join/', 'POST'],
+      ['/api/calls/group/5/leave/', 'POST'],
+      ['/api/calls/group/5/media-token/', 'POST'],
+    ],
+  );
+});

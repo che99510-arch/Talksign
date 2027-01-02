@@ -1,13 +1,14 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { X } from 'lucide-react-native';
 
 import { errorMessage } from '../api/client';
 import type { TextToSignResult } from '../api/ai';
 import { AiNotice } from '../components/AiNotice';
+import { CapabilityList } from '../components/CapabilityList';
 import { ErrorText, PrimaryButton, TextButton } from '../components/ui';
 import { SignClipPlayer } from '../media/SignClipPlayer';
-import { buildSignFeedback } from '../sign/feedback';
+import { buildSignFeedback, needsContributionConsent } from '../sign/feedback';
 import { useSession } from '../session/SessionProvider';
 import { type Palette, type Typography, radius, spacing } from '../theme';
 import { useThemedStyles } from '../ThemeProvider';
@@ -17,12 +18,14 @@ const MAX_PHRASE = 500;
 const NO_CLIPS = '(no sign clips)';
 
 type Translation = { phrase: string; result: TextToSignResult };
+type FeedbackKind = 'was_right' | 'was_wrong';
 type FeedbackStatus = { state: 'idle' } | { state: 'sending' } | { state: 'saved' } | { state: 'failed'; message: string };
 
 export function SignInterpreterDrawer({ onClose }: { onClose: () => void }) {
   const { colors, styles } = useThemedStyles(createStyles);
-  const { ai } = useSession();
+  const { ai, profile, updateProfile } = useSession();
   const [text, setText] = useState('');
+  const [pendingKind, setPendingKind] = useState<FeedbackKind | null>(null);
   const [translation, setTranslation] = useState<Translation | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,22 +46,60 @@ export function SignInterpreterDrawer({ onClose }: { onClose: () => void }) {
     }
   }
 
-  async function sendFeedback(kind: 'was_right' | 'was_wrong') {
+  async function sendFeedback(kind: FeedbackKind) {
     if (!translation || feedback.state === 'sending') return;
+    if (needsContributionConsent(profile?.sign_contribution_consent)) {
+      setPendingKind(kind);
+      return;
+    }
+    await submitFeedback(kind, profile?.sign_contribution_consent === true);
+  }
+
+  async function submitFeedback(kind: FeedbackKind, consent: boolean) {
+    if (!translation) return;
     const predicted = translation.result.clips.map((clip) => clip.gloss).join(' ') || NO_CLIPS;
     setFeedback({ state: 'sending' });
     try {
-      await ai.feedback(buildSignFeedback({ phrase: translation.phrase, predicted, kind }));
+      await ai.feedback(buildSignFeedback({ phrase: translation.phrase, predicted, kind, consent }));
       setFeedback({ state: 'saved' });
     } catch (caught) {
       setFeedback({ state: 'failed', message: errorMessage(caught) });
     }
   }
 
+  async function answerContributionConsent(consent: boolean) {
+    if (!pendingKind) return;
+    const kind = pendingKind;
+    setPendingKind(null);
+    setFeedback({ state: 'sending' });
+    try {
+      await updateProfile({ sign_contribution_consent: consent });
+    } catch (caught) {
+      setFeedback({ state: 'failed', message: errorMessage(caught) });
+      return;
+    }
+    await submitFeedback(kind, consent);
+  }
+
   const result = translation?.result ?? null;
 
   return (
     <View style={styles.drawer} accessibilityLabel="Sign library">
+      <Modal visible={pendingKind !== null} transparent animationType="fade" onRequestClose={() => setPendingKind(null)}>
+        <View style={styles.scrim}>
+          <View style={styles.consentCard}>
+            <Text style={styles.section}>Help improve sign translations?</Text>
+            <Text style={styles.hint}>
+              Your answer is saved to your account either way. If you choose Share feedback, the phrase, the signs shown,
+              and your answer can also be used to improve sign translations. Your camera and video are never sent. You
+              can change this anytime in Settings.
+            </Text>
+            <PrimaryButton label="Share feedback" onPress={() => answerContributionConsent(true)} />
+            <TextButton label="Keep it private" onPress={() => answerContributionConsent(false)} />
+            <TextButton label="Not now" onPress={() => setPendingKind(null)} />
+          </View>
+        </View>
+      </Modal>
       <View style={styles.headerRow}>
         <Text style={styles.title}>Sign library</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Close sign library" onPress={onClose} hitSlop={10}>
@@ -66,6 +107,7 @@ export function SignInterpreterDrawer({ onClose }: { onClose: () => void }) {
         </Pressable>
       </View>
       <View style={styles.body}>
+        <CapabilityList />
         <Text style={styles.section}>Text to sign</Text>
         <Text style={styles.hint}>
           Type a phrase to play the verified sign clips for it. Words without a verified clip are listed as not available.
@@ -134,6 +176,18 @@ const createStyles = (colors: Palette, type: Typography) => StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  scrim: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: spacing.lg,
+    backgroundColor: 'rgba(20, 19, 43, 0.5)',
+  },
+  consentCard: {
+    gap: spacing.md,
+    padding: spacing.lg,
+    borderRadius: radius.lg,
     backgroundColor: colors.surface,
   },
   headerRow: {

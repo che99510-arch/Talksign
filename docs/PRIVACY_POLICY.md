@@ -21,7 +21,7 @@ what you control.
 - Whether you can be found by search (off by default).
 - Communication mode, preferred language, sign system.
 - Accessibility settings: caption size, high contrast, auto-play sign clips,
-  auto-speak typed messages, and your quick phrases.
+  auto-speak typed messages, your quick phrases, and the spoken voice you chose.
 
 **Messages**
 - Text messages you send in conversations. Recipients in that conversation can
@@ -31,7 +31,11 @@ what you control.
   people in that conversation.
 
 **Calls**
-- Call records: who called whom, audio or video, status, and start and end times.
+- Call records: who called whom (for group calls, which members joined and when), audio or video, status, and start and end times.
+- Interpreter requests: for a 1:1 call, who asked for a sign language interpreter,
+  whether the other person agreed, and when it was connected or closed. Only the
+  two people on the call and the staff who arrange interpreters can see these
+  records.
 - Call audio and video are carried by LiveKit media servers while the call is
   active. BridgeSign does not record calls.
 
@@ -39,6 +43,9 @@ what you control.
 - When captions are on during a call, the call's speech is converted to text by
   a speech-recognition model that runs on our server. Captions are sent to people
   in the call. They are not saved.
+- Everyone in the call can see that captions are running. Each person can turn
+  off sharing their own speech in captions at any time; their speech is then not
+  transcribed for anyone.
 
 **Notifications**
 - A push token for your device, so we can send you notifications.
@@ -48,9 +55,14 @@ what you control.
 **Sign feedback**
 - In the Sign library you can mark a sign translation as "was right" or "was
   wrong". Each feedback item stores the phrase you typed, the sign output the app
-  showed, the model version, your account, and the time. It is used to review how
-  accurate the sign translations are. Feedback never includes camera images or
-  landmarks, and the app does not send it for model training.
+  showed, the model version, your account, and the time.
+- The first time you send feedback, the app asks whether you want to share it to
+  help improve sign translations. This is optional and off until you agree. If you
+  agree, the phrase, the sign output, and your answer are used to review and improve
+  the sign translations. If you decline, your feedback stays in your account only.
+- You can change this at any time in Settings > Privacy > Share sign feedback.
+  Turning it off stops future sharing and stops sharing feedback you already gave.
+- Feedback never includes camera images or landmarks.
 - You can delete your sign feedback by deleting your account.
 
 **Camera and sign recognition**
@@ -83,8 +95,13 @@ We do not use your messages or calls to train AI models.
 
 ## 3. Who receives your information
 
-- **Infrastructure providers:** our server hosting and database, and the LiveKit
-  service that carries call audio and video. [Name the providers in production.]
+- **Sign language interpreters:** an interpreter joins a call only after both
+  people agree to it. The interpreter can see and hear the call while they are
+  connected. Either person can end the interpreter at any time. Interpreters are
+  arranged by BridgeSign staff; no outside interpreter company receives your call.
+- **Infrastructure providers:** Render, which hosts our server and database;
+  Cloudflare R2, which stores profile photos, message media, and sign clips; and
+  LiveKit Cloud, which carries call audio and video.
 - **Notification delivery:** the Expo push service sends notifications through
   Google (Android) and Apple (iOS). They receive your push token and the short
   notification text above.
@@ -100,6 +117,7 @@ advertising or analytics SDKs in the app.
 - Messages, call records, and profile information are kept until you delete them
   or delete your account.
 - Calls that nobody answers within 45 seconds are marked as missed.
+- A group call ends after 3 minutes when you are the only person still in it.
 - You can delete a message you sent by long pressing it in the chat and
   confirming. It is removed for everyone in the conversation, along with any voice
   note or sign clip attached to it.
@@ -109,13 +127,12 @@ advertising or analytics SDKs in the app.
   involve you, and any sign feedback you submitted. Your sessions are signed out.
   You can also delete your account from a web page, without the app, at
   `<API host>/delete-account/`, using your email and password.
-- Backups: copies in backups may be kept for [backup retention period — fill in]
-  before they are overwritten.
+- Backups: copies of the database are kept for up to 7 days before they are
+  overwritten. Deleted data stays in those backups until then.
 
 ## 5. Security
 
 - In production, data travels over encrypted connections (HTTPS and WSS).
-  [Confirm this for your deployment before publishing.]
 - Passwords are stored as salted hashes.
 - Sign-in tokens are short-lived, rotated on use, and revoked when you sign out or
   delete your account.
@@ -128,8 +145,13 @@ tell you as the law requires.
 ## 6. AI features
 
 BridgeSign uses automated speech recognition for captions and a sign library for
-text-to-sign. Only verified sign clips are played. Words without a verified clip
-are not translated.
+text-to-sign. Only verified sign clips are played. A clip is verified only after
+two Deaf reviewers approve it and no reviewer rejects it. The approving reviewers'
+display names are shown as credit on that clip. Reviewer status is granted by staff
+only. Words without a verified clip are not translated.
+
+Spoken text uses the voices installed on your device. The Settings screen lets you
+pick one. The app does not send the text you speak to a separate voice service.
 
 Automated results can be wrong. BridgeSign is an aid, not a qualified human
 interpreter. Do not rely on it for medical, legal, or emergency situations. The
@@ -145,13 +167,12 @@ given us information, contact us and we will delete it.
 
 You can:
 - view and change your profile and preferences in the app;
+- download a copy of your data in Settings, after entering your password. The
+  copy is a JSON file and includes your account, profile, conversations, messages
+  you sent, call records, and sign feedback. It does not include photos, sign
+  clips, or voice notes themselves, which are listed by name only;
 - delete your account in Settings;
-- ask us for a copy of your data or ask us to correct or delete it, using the
-  contact above. We send a copy as a JSON file after confirming who you are. The
-  copy includes your account, profile, conversations, messages you sent, call
-  records, and sign feedback. It does not include photos, sign clips, or voice
-  notes themselves, which are listed by name only. An in-app export is not
-  available yet.
+- ask us to correct or delete your data, using the contact above.
 
 Depending on where you live, you may have further rights under data-protection law,
 including the right to complain to your local data-protection authority.

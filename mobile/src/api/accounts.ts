@@ -22,6 +22,8 @@ export function createAccountApi(client: ApiClient) {
     removeProfilePhoto: () => client.request<Profile>('/api/auth/me/picture/', { method: 'DELETE' }),
     deleteAccount: (password: string) =>
       client.request<void>('/api/auth/account/delete/', { method: 'POST', body: { password } }),
+    exportData: (password: string) =>
+      client.request<Record<string, unknown>>('/api/auth/account/export/', { method: 'POST', body: { password } }),
     registerPushToken: (token: string, platform: 'ios' | 'android') =>
       client.request<void>('/api/auth/push-tokens/', { method: 'POST', body: { token, platform } }),
     removePushToken: (token: string) =>

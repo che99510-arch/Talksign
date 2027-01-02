@@ -74,3 +74,33 @@ test('realtime URLs switch the scheme and encode the token', () => {
   assert.equal(socketUrl('http://10.0.2.2:8000/', '/ws/inbox/'), 'ws://10.0.2.2:8000/ws/inbox/');
   assert.equal(socketUrl('https://api.example.com', '/ws/chat/4/'), 'wss://api.example.com/ws/chat/4/');
 });
+
+test('sending a poll posts its question, options and reply target', async () => {
+  const { api, calls } = fakeApi({ id: 4 });
+  await api.sendPoll(3, 'Lunch?', ['Pizza', 'Sushi'], true, true, 21);
+  assert.deepEqual(calls[0], {
+    path: '/api/chat/conversations/3/polls/',
+    method: 'POST',
+    body: { question: 'Lunch?', options: ['Pizza', 'Sushi'], allow_multiple: true, anonymous: true, reply_to_id: 21 },
+  });
+});
+
+test('voting sends the chosen option ids, and an empty list retracts the vote', async () => {
+  const { api, calls } = fakeApi({ poll: { id: 4 } });
+  await api.votePoll(4, [11, 12]);
+  await api.votePoll(4, []);
+  assert.equal(calls[0].path, '/api/chat/messages/4/poll/vote/');
+  assert.equal(calls[0].method, 'PUT');
+  assert.deepEqual(calls[0].body, { option_ids: [11, 12] });
+  assert.deepEqual(calls[1].body, { option_ids: [] });
+});
+
+test('setting the timer sends the seconds, and null turns it off', async () => {
+  const { api, calls } = fakeApi({ id: 3, disappearing_seconds: null });
+  await api.setDisappearing(3, 86400);
+  await api.setDisappearing(3, null);
+  assert.equal(calls[0].path, '/api/chat/conversations/3/disappearing/');
+  assert.equal(calls[0].method, 'PUT');
+  assert.deepEqual(calls[0].body, { seconds: 86400 });
+  assert.deepEqual(calls[1].body, { seconds: null });
+});

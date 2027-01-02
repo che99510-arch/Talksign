@@ -1,5 +1,6 @@
 import markdown
 from django.conf import settings
+from django.db import OperationalError, connection
 from django.shortcuts import render
 from django.views import View
 from rest_framework.permissions import AllowAny
@@ -12,6 +13,11 @@ class HealthView(APIView):
     authentication_classes = []
 
     def get(self, _request):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute('SELECT 1')
+        except OperationalError:
+            return Response({'ok': False, 'database': False}, status=503)
         return Response({'ok': True})
 
 

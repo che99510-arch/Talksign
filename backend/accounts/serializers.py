@@ -2,8 +2,10 @@ import re
 
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
 from rest_framework import serializers
 
+from ai_bridge.models import SignFeedback
 from common.presence import is_online
 
 from .models import Profile, PushToken, User
@@ -21,6 +23,7 @@ class AccessibilitySettingsSerializer(serializers.Serializer):
         max_length=50,
         required=False,
     )
+    speech_voice = serializers.CharField(max_length=200, allow_blank=True, required=False)
 
 
 def picture_url(profile, request):
@@ -67,6 +70,7 @@ class ProfileSerializer(serializers.ModelSerializer):
             'accessibility_settings',
             'onboarding_completed',
             'tour_status',
+            'sign_contribution_consent',
         )
         read_only_fields = ('phone_number',)
 
@@ -89,7 +93,16 @@ class ProfileSerializer(serializers.ModelSerializer):
                 **instance.accessibility_settings,
                 **settings_patch,
             }
-        return super().update(instance, validated_data)
+        changed = 'sign_contribution_consent' in validated_data and (
+            validated_data['sign_contribution_consent'] != instance.sign_contribution_consent
+        )
+        if changed:
+            validated_data['sign_contribution_consent_at'] = timezone.now()
+        withdrawn = changed and validated_data['sign_contribution_consent'] is False
+        profile = super().update(instance, validated_data)
+        if withdrawn:
+            SignFeedback.objects.filter(user=profile.user, consent_to_contribute=True).update(consent_to_contribute=False)
+        return profile
 
 
 class RegisterSerializer(serializers.Serializer):
