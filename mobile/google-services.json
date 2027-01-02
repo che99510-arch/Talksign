@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1057977250912",
+    "project_id": "bridgesign-2ebcf",
+    "storage_bucket": "bridgesign-2ebcf.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1057977250912:android:36aa9290de3f1f5279ff05",
+        "android_client_info": {
+          "package_name": "com.group7.bridgesign"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAIfxShB-7vX_3sikDrLUubOtOXF9A1l9s"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
