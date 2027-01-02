@@ -3,8 +3,8 @@
 .env.*
 !.env.example
 node_modules/
-toksign-expo/dist/
-toksign-expo/.expo/
+mobile/dist/
+mobile/.expo/
 backend/.env
 backend/.venv/
 backend/db.sqlite3
@@ -55,3 +55,18 @@ android/app/upload-keystore.jks
 
 # Uploaded user media
 backend/media/
+backend/private_media/
+
+# Flutter archive (archive/flutter) generated and local-only output
+archive/flutter/.dart_tool/
+archive/flutter/build/
+archive/flutter/.flutter-plugins
+archive/flutter/.flutter-plugins-dependencies
+archive/flutter/android/.gradle/
+archive/flutter/android/local.properties
+archive/flutter/android/key.properties
+archive/flutter/ios/Pods/
+archive/flutter/ios/Flutter/Generated.xcconfig
+archive/flutter/ios/Flutter/ephemeral/
+archive/flutter/ios/Flutter/App.framework/
+archive/flutter/ios/Flutter/Flutter.framework/

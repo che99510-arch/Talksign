@@ -1,8 +1,13 @@
-# TokSign
+# BridgeSign
 
-TokSign is a Flutter app and Expo Go preview for BSL learning and communication. The Django API in `backend/` is the current backend implementation. The original Express prototype remains in the repository root as a reference.
+BridgeSign is an inclusive communication app for Deaf, non-speaking (AAC), and hearing users. The repository holds the Django API in `backend/` and the Expo (React Native) app in `mobile/`.
 
-## Run the Django backend
+- `backend/`: Django 5.2 REST API with JWT auth, Channels WebSockets, and Expo push. See [backend/README.md](./backend/README.md).
+- `mobile/`: Expo SDK 58 client (iOS, Android, and web preview). See [mobile/README.md](./mobile/README.md).
+- `archive/`: the retired Flutter app and Express prototype, kept for reference only.
+- `docs/`: Play Store and privacy policy drafts.
+
+## Run the backend
 
 Use Python 3.12 or later. From the project root:
 
@@ -15,34 +20,22 @@ python backend\manage.py migrate
 python backend\manage.py runserver 0.0.0.0:8000
 ```
 
-The health check is `http://localhost:8000/health`. See [backend/README.md](./backend/README.md) for API details and deployment configuration.
+The health check is `http://localhost:8000/health`.
 
-The Expo Go app uses the Django backend for email/password sign-up and sign-in. Copy `toksign-expo\.env.example` to `toksign-expo\.env` and set `EXPO_PUBLIC_API_BASE_URL` to `http://<computer-LAN-IP>:8000`; both devices must be on the same Wi-Fi network. Android emulators use `http://10.0.2.2:8000`. The phone number is collected at registration; sign-in uses email and password.
+## Run the mobile app
 
-Flutter email/password authentication also uses this API. Set its base URL when running:
-
-```powershell
-flutter run --dart-define=API_BASE_URL=http://localhost:8000
-```
-
-For Flutter on a physical phone, use the computer's LAN IP instead of `localhost`.
-
-## Original Express prototype
-
-The Node API is a legacy reference prototype with in-memory users; it is not used by the Expo app and does not provide persistent accounts. To run it separately from the project root, use Node.js 18 or later, copy `.env.example` to `.env`, set a private `JWT_SECRET`, then run:
-
-```powershell
-npm ci
+```bash
+cd mobile
+npm install
+cp .env.example .env   # set EXPO_PUBLIC_API_URL to the backend address
 npm start
 ```
 
-It listens on port 3000. Do not run both APIs on the same port.
+## Checks
 
-## Flutter checks
-
-```powershell
-flutter analyze
-flutter test
+```bash
+cd backend && python manage.py test
+cd mobile && npm run typecheck && npm test
 ```
 
 ## Secrets and generated files

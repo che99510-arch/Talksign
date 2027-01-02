@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}BridgeSign{% endblock %}</title>
+<style>
+body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #14132B; background: #F8F9FB; line-height: 1.6; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; background: #FFFFFF; }
+h1 { font-size: 28px; line-height: 1.25; }
+h2 { font-size: 20px; margin-top: 32px; }
+a { color: #6C47FF; }
+label { display: block; font-weight: 600; margin-top: 16px; }
+input { width: 100%; box-sizing: border-box; padding: 10px 12px; margin-top: 6px; font-size: 16px; border: 1px solid #E5E7EB; border-radius: 10px; }
+button { margin-top: 24px; padding: 12px 18px; font-size: 16px; font-weight: 600; color: #FFFFFF; background: #B91C1C; border: 0; border-radius: 10px; cursor: pointer; }
+.error { color: #B91C1C; font-weight: 600; }
+.notice { background: #EEEBFE; padding: 12px 16px; border-radius: 10px; }
+</style>
+</head>
+<body>
+<main>{% block content %}{% endblock %}</main>
+</body>
+</html>

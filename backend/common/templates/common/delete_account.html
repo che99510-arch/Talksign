@@ -1,0 +1,19 @@
+{% extends 'common/page.html' %}
+{% block title %}Delete your BridgeSign account{% endblock %}
+{% block content %}
+<h1>Delete your BridgeSign account</h1>
+{% if deleted %}
+<p class="notice">Your account has been deleted. Your profile photo, push notification tokens, call records, sign feedback, and the messages you sent have been removed.</p>
+{% else %}
+<p>This permanently deletes your BridgeSign account. It removes your profile photo, push notification tokens, the messages you sent (with their voice notes and sign clips), call records, and sign feedback. It cannot be undone.</p>
+<p>You can also delete your account in the app: Settings, then Delete account.</p>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="{% url 'delete-account' %}">
+  <label for="email">Email address</label>
+  <input id="email" name="email" type="email" autocomplete="username" required value="{{ email|default:'' }}">
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required>
+  <button type="submit">Delete my account</button>
+</form>
+{% endif %}
+{% endblock %}
